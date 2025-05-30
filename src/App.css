@@ -1,38 +1,471 @@
-.App {
+@import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600&display=swap');
+body {
+  background-color: #f5e9ea; /* Светло-розовый фон */
+  margin: 0;
+  font-family: 'Arial', sans-serif;
+}
+
+.navbar {
+  background-color: transparent !important;
+  padding: 20px;
+}
+
+.navbar-brand {
+  margin-left: 15px; /* Отступ слева для логотипа */
+  text-align: left;
+}
+
+.nav-buttons .btn {
+  margin-left: 30px;
+  margin-right: 90px;
+  background-color: #414147; /* Фиолетовый цвет кнопок */
+  border: none;
+  border-radius: 20px;
+  padding: 6px 59px;
+  justify-content: center;
+  align-items: center;
+  width: 200px;
+  height: 44px;
+  font-size: 16px;
+}
+
+.nav-buttons .btn:hover {
+  background-color: #0b0b0c;
+}
+
+.hero-section {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start; /* Выравниваем элементы слева */
+  height: calc(100vh - 80px); /* Учитываем высоту навбара */
+  overflow: hidden;
+}
+
+.hero-image {
+  width: 573px;
+  height: 854px;
+  position: absolute;
+  left: 15px; /* Отступ слева */
+  top: 0;
+  object-fit: cover; /* Сохраняем пропорции изображения */
+  z-index: 0;
+  opacity: 0; /* Начальная непрозрачность */
+  animation: slideInFromLeft 1s ease-out forwards; /* Анимация появления слева */
+}
+
+@keyframes slideInFromLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-50px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.hero-text {
+  position: relative;
+  margin-left: 45%; /* Отступаем от изображения */
+  color: #333;
+  z-index: 1; /* Текст поверх полос */
+}
+
+.title-wrapper {
+  margin-left: 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+.title-realtor {
+  font-family: 'Ovo', serif;
+  font-size: 66px;
+  margin-left: 5px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  color: #464453; /* Фиолетовый цвет заголовка */
+  opacity: 0; /* Начальная непрозрачность для анимации */
+  animation: fadeInSlideDown 0.8s ease-out forwards; /* Анимация появления */
+}
+
+.title-connect {
+  font-family: 'Ovo', serif;
+  font-size: 66px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  color: #000000;
+  margin: 20px 0 0 350px; /* Добавляем отступ сверху для смещения вниз */
+  opacity: 0; /* Начальная непрозрачность для анимации */
+  animation: fadeInSlideDown 0.8s ease-out 0.3s forwards; /* Анимация с задержкой */
+}
+
+.hero-text p {
+  font-size: 44px;
+  color: #666;
+  margin-top: 50px;
+  opacity: 0; /* Начальная непрозрачность для анимации */
+  animation: fadeIn 1s ease-out 0.6s forwards; /* Анимация с большей задержкой */
+}
+
+/* Анимация: Появление с легким сдвигом сверху вниз */
+@keyframes fadeInSlideDown {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Анимация: Простое появление (fade-in) */
+@keyframes fadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.btn-purple {
+  background-color: #8a2be2 !important; /* Фиолетовый цвет */
+  border: none !important;
+  color: white !important;
+}
+
+.btn-purple:hover {
+  background-color: #6a1bbd !important; /* Более темный фиолетовый при наведении */
+}
+
+/* Стили для страницы квартир */
+.apartments-card {
+  border: none;
+  border-radius: 10px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+}
+
+.apartments-card img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+}
+
+.apartments-card img:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+  filter: brightness(90%); /* Легкое затемнение */
+  transition: transform 0.3s ease;
+}
+
+.apartments-card .card-body {
+  padding: 15px;
+}
+
+.apartments-container {
+  max-height: 80vh; /* Ограничиваем высоту */
+  overflow-y: auto; /* Добавляем вертикальную прокрутку */
+  padding: 20px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background-color: #f9f9f9;
+}
+
+/* Уточняем стиль для кнопок в карточках, исключая влияние на иконки */
+.apartments-card .btn:not(.favorite-button) {
+  background-color: #6c5ce7;
+  border: none;
+  border-radius: 20px;
+  padding: 5px 15px;
+  font-size: 14px;
+}
+
+.apartments-card .btn:not(.favorite-button):hover {
+  background-color: #5a4bd6;
+}
+
+.sub-nav-link {
+  font-family: 'Merriweather';
+  font-size: 18px;
+  display: inline-block; /* Делает элемент блочным, чтобы он выглядел как кнопка */
+  background-color: #737684 !important; /* Основной цвет кнопки */
+  color: white !important; /* Цвет текста */
+  border-radius: 20px !important; /* Закругленные углы */
+  padding: 8px; /* Внутренние отступы */
+  text-decoration: none; /* Убираем подчеркивание */
+  font-size: 18px; /* Размер текста */
+  text-align: center; /* Центрируем текст */
+  width: 203px; /* Ширина кнопки */
+  height: 42px; /* Высота кнопки */
+  line-height: 26px; /* Центрирование текста по вертикали */
+  transition: background-color 0.3s; /* Плавный переход при наведении */
+  margin: 0 auto; /* Центрирование кнопки */
+  border-color: #000000 !important; /* Цвет рамки */
+}
+
+.sub-nav-link:hover {
+  background-color: #070708 !important; /* Цвет кнопки при наведении */
+}
+
+/* Стили для страницы профиля */
+
+/* Анимация текста в карточке */
+.apartments-card .card-body h5, /* Заголовок */
+.apartments-card .card-body p { /* Текст */
+  transition: transform 0.3s ease, color 0.3s ease; /* Плавный переход для анимации */
+}
+
+.apartments-card:hover .card-body h5 {
+  transform: translateY(-5px); /* Поднимаем заголовок вверх */
+  color: #000000; /* Меняем цвет заголовка при наведении */
+}
+
+.apartments-card:hover .card-body p {
+  transform: translateY(-3px); /* Поднимаем текст вверх */
+  color: #000000; /* Меняем цвет текста при наведении */
+}
+
+.profile-container {
+  margin-top: 50px;
+  padding: 30px;
+  background-color: #ffffff; /* Белый фон для чистоты */
+  border-radius: 15px;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05); /* Мягкая тень */
+  max-width: 900px; /* Ограничиваем ширину */
+  margin-left: auto;
+  margin-right: auto;
+  border: 1px solid #e0e0e0; /* Легкая рамка */
+}
+
+.profile-image {
+  border-radius: 10px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.3s ease; /* Плавное увеличение при наведении */
+}
+
+.profile-image:hover {
+  transform: scale(1.02); /* Легкое увеличение при наведении */
+}
+
+.profile-details {
+  padding: 20px;
+  background-color: #fafafa; /* Очень светлый фон для контраста */
+  border-radius: 10px;
+  border: 1px solid #e8e8e8;
+  font-family: 'Merriweather', serif; /* Шрифт для элегантности */
+}
+
+.profile-details h2 {
+  font-size: 28px;
+  font-weight: 700;
+  color: #333;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #000000; /* Линия под заголовком для акцента */
+  padding-bottom: 8px;
+  display: inline-block;
+}
+
+.profile-details p {
+  font-size: 18px;
+  color: #555;
+  margin: 10px 0;
+  line-height: 1.6; /* Увеличиваем межстрочный интервал для читаемости */
+}
+
+.profile-details p strong {
+  color: #333;
+  font-weight: 600; /* Полужирный текст для меток */
+}
+
+/* Стили для модального окна */
+.modal-content {
+  
+  border-radius: 15px;
+  border: none;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
+}
+
+.modal-header {
+  border-bottom: 1px solid #e0e0e0;
+  padding: 20px;
+}
+
+.modal-title {
+  
+  font-family: 'Merriweather', serif;
+  font-size: 24px;
+  color: #333;
+}
+
+.modal-body {
+  padding: 30px;
+}
+
+.modal-body .form-label {
+  font-family: 'Merriweather', serif;
+  font-size: 16px;
+  color: #555;
+  
+}
+
+.modal-body .form-control {
+  border-radius: 8px;
+  border: 1px solid #ddd;
+  padding: 10px;
+  font-size: 16px;
+  transition: border-color 0.3s ease;
+  
+}
+
+.modal-body .form-control:focus {
+  border-color: #8a2be2;
+  box-shadow: 0 0 5px rgba(138, 43, 226, 0.3);
+}
+
+.modal-body .btn-primary {
+  background-color: #8a2be2;
+  border: none;
+  border-radius: 20px;
+  padding: 10px 20px;
+  font-size: 16px;
+  transition: background-color 0.3s ease;
+}
+
+.modal-body .btn-primary:hover {
+  background-color: #6a1bbd;
+}
+
+/* Уточняем стили для SVG, чтобы избежать нежелательного наследования */
+.apartments-card .btn.favorite-button svg {
+  fill: none; /* По умолчанию убираем заливку, но позволяем переопределить */
+}
+
+/* Уточняем, чтобы не мешать стилям иконок */
+.favorite-button svg.favorite-icon-empty {
+  fill: none !important;
+}
+
+.favorite-button svg.favorite-icon-filled {
+  fill: #e74c3c !important; /* Красный цвет для заполненного сердца */
+}
+
+.favorite-button::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% + 5px); /* Чуть ниже подсказки */
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 5px solid #333;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.favorite-button:hover::before {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Стили для страницы деталей квартиры */
+.apartment-details h1 {
+  font-size: 2rem;
+  font-weight: bold;
+  color: #333;
+}
+
+.apartment-details h2 {
+  font-size: 1.8rem;
+  color: #e91e63;
+  font-weight: bold;
+}
+
+.apartment-details img {
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.custom-delete-modal .modal-content {
+  border-radius: 15px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+  border: none;
+}
+
+.custom-delete-modal .modal-body {
+  padding: 20px;
   text-align: center;
 }
 
-.App-logo {
-  height: 40vmin;
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .App-logo {
-    animation: App-logo-spin infinite 20s linear;
-  }
-}
-
-.App-header {
-  background-color: #282c34;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+.custom-delete-modal .modal-footer {
+  border-top: none;
   justify-content: center;
-  font-size: calc(10px + 2vmin);
-  color: white;
+  padding: 10px 20px;
 }
 
-.App-link {
-  color: #61dafb;
+.custom-delete-modal .btn-link {
+  color: #666;
+  text-decoration: none;
+  font-size: 0.9rem;
 }
 
-@keyframes App-logo-spin {
-  from {
-    transform: rotate(0deg);
+.custom-delete-modal .btn-link:hover {
+  color: #333;
+  text-decoration: underline;
+}
+
+.card-link {
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Адаптивность */
+@media (max-width: 768px) {
+  .hero-section {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
   }
-  to {
-    transform: rotate(360deg);
+
+  .hero-image {
+    position: static;
+    width: 100%;
+    height: 50vh;
+    left: 0;
+    margin-bottom: 20px;
+  }
+
+  .hero-text {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  .title-realtor,
+  .title-connect {
+    font-size: 32px;
+  }
+
+  .title-connect {
+    margin-left: 20px; /* Уменьшаем смещение на мобильных */
+  }
+
+  .hero-text p {
+    font-size: 16px;
+  }
+
+  .nav-buttons .btn {
+    margin: 5px 0;
+    width: 100%;
+  }
+
+  .hero-section::before {
+    left: 0;
+    width: 100%;
   }
 }

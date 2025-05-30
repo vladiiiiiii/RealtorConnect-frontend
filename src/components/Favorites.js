@@ -1,0 +1,320 @@
+import React, { useState, useEffect, useContext } from 'react';
+import { Container, Row, Col, Card, Button } from 'react-bootstrap';
+import { AuthContext } from '../context/AuthContext';
+import axios from 'axios';
+import { FaHeart, FaHome } from 'react-icons/fa';
+import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
+
+const Favorites = () => {
+  const { user } = useContext(AuthContext);
+  const [favorites, setFavorites] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  // Загружаем избранные квартиры
+  useEffect(() => {
+    const fetchFavorites = async () => {
+      if (!user || user.role !== 'Client') {
+        setError('Пожалуйста, войдите как клиент, чтобы просмотреть избранное.');
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      setError(null);
+      try {
+        const response = await axios.get(
+          `http://localhost:5000/api/Clients/${user.id}/Favorites`,
+          {
+            headers: {
+              Authorization: `Bearer ${user.token}`,
+            },
+          }
+        );
+        const favoritesData = response.data.$values || response.data;
+        setFavorites(favoritesData.map((fav) => fav.apartment));
+      } catch (err) {
+        console.error('Error fetching favorites:', err);
+        setError('Не удалось загрузить избранное');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchFavorites();
+  }, [user]);
+
+  // Обработчик удаления из избранного
+  const removeFromFavorites = async (apartmentId) => {
+    try {
+      await axios.delete(
+        `http://localhost:5000/api/Clients/${user.id}/Favorites/${apartmentId}`,
+        {
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+          },
+        }
+      );
+      setFavorites(favorites.filter((fav) => fav.id !== apartmentId));
+      toast.success('Квартира удалена из избранного!', {
+        position: "top-right",
+      });
+    } catch (err) {
+      console.error('Error removing from favorites:', err);
+      toast.error('Ошибка при удалении из избранного', {
+        position: "top-right",
+      });
+    }
+  };
+
+  if (loading) {
+    return (
+      <Container className="my-5 text-center">
+        <p className="text-muted">Загрузка...</p>
+      </Container>
+    );
+  }
+
+  if (error) {
+    return (
+      <Container className="my-5 text-center">
+        <p className="text-danger">{error}</p>
+      </Container>
+    );
+  }
+
+  return (
+    <Container className="my-5">
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h1 className="favorites-title">Избранное</h1>
+        <Link to="/">
+          <Button className="home-button">
+            <FaHome className="me-2" /> На главную
+          </Button>
+        </Link>
+      </div>
+
+      {favorites.length === 0 ? (
+        <div className="empty-state">
+          <p>У вас нет избранных квартир.</p>
+          <Link to="/">
+            <Button className="explore-button">Найти квартиры</Button>
+          </Link>
+        </div>
+      ) : (
+        <Row>
+          {favorites.map((apartment) => (
+            <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
+              <Link to={`/apartments/${apartment.id}`} className="card-link">
+                <Card className="apartment-card">
+                  <div className="image-wrapper">
+                    <Card.Img
+                      variant="top"
+                      src={
+                        apartment.photoUrl
+                          ? `http://localhost:5000${apartment.photoUrl}`
+                          : 'https://via.placeholder.com/300x200?text=Нет+фото'
+                      }
+                      alt={apartment.address}
+                      className="apartment-image"
+                    />
+                  </div>
+                  <Card.Body className="card-body">
+                    <div className="card-details">
+                      <h5 className="card-title">
+                        {apartment.rooms}-комнатная квартира
+                      </h5>
+                      <p className="card-address">{apartment.address}</p>
+                      <p className="card-price">{apartment.price.toLocaleString()} ₽</p>
+                      <p className="card-area">Площадь: {apartment.area} м²</p>
+                    </div>
+                    <Button
+                      className="favorite-button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        removeFromFavorites(apartment.id);
+                      }}
+                    >
+                      <FaHeart className="me-2" /> Удалить из избранного
+                    </Button>
+                  </Card.Body>
+                </Card>
+              </Link>
+            </Col>
+          ))}
+        </Row>
+      )}
+
+      <style jsx>{`
+        .favorites-title {
+          font-size: 1.75rem;
+          font-weight: 600;
+          color: #2d3748;
+        }
+
+        .home-button {
+          background-color: #e2e8f0;
+          border: none;
+          padding: 0.5rem 1rem;
+          font-size: 0.95rem;
+          font-weight: 500;
+          border-radius: 8px;
+          color: #4a5568;
+          transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+
+        .home-button:hover {
+          background-color: #cbd5e0;
+          transform: translateY(-2px);
+        }
+
+        .empty-state {
+          text-align: center;
+          padding: 3rem 0;
+          background-color: #f7fafc;
+          border-radius: 12px;
+        }
+
+        .empty-state p {
+          font-size: 1.1rem;
+          color: #718096;
+          margin-bottom: 1.5rem;
+        }
+
+        .explore-button {
+          background-color: #1a73e8;
+          border: none;
+          padding: 0.75rem 1.5rem;
+          font-size: 1rem;
+          font-weight: 500;
+          border-radius: 8px;
+          transition: background-color 0.3s ease, transform 0.2s ease;
+        }
+
+        .explore-button:hover {
+          background-color: #1557b0;
+          transform: translateY(-2px);
+        }
+
+        .card-link {
+          text-decoration: none;
+          color: inherit;
+        }
+
+        .apartment-card {
+          border: none;
+          border-radius: 12px;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+          transition: transform 0.3s ease, box-shadow 0.3s ease;
+          height: 100%;
+          overflow: hidden;
+        }
+
+        .apartment-card:hover {
+          transform: translateY(-5px);
+          box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+        }
+
+        .image-wrapper {
+          position: relative;
+        }
+
+        .apartment-image {
+          height: 180px;
+          object-fit: cover;
+          border-radius: 12px 12px 0 0;
+        }
+
+        .card-body {
+          padding: 1rem;
+        }
+
+        .card-details {
+          display: flex;
+          flex-direction: column;
+          gap: 0.25rem;
+          margin-bottom: 1rem;
+        }
+
+        .card-title {
+          font-size: 1.1rem;
+          font-weight: 600;
+          color: #2d3748;
+          margin-bottom: 0.25rem;
+        }
+
+        .card-address {
+          font-size: 0.9rem;
+          color: #718096;
+          margin-bottom: 0.25rem;
+        }
+
+        .card-price {
+          font-size: 1rem;
+          font-weight: 600;
+          color: #1a73e8;
+          margin-bottom: 0.25rem;
+        }
+
+        .card-area {
+          font-size: 0.9rem;
+          color: #4a5568;
+        }
+
+        .favorite-button {
+          background-color: transparent;
+          border: 1px solid #e2e8f0;
+          padding: 0.5rem 1rem;
+          font-size: 0.9rem;
+          font-weight: 500;
+          border-radius: 8px;
+          color: #e53e3e;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          transition: all 0.3s ease;
+        }
+
+        .favorite-button:hover {
+          border-color:rgb(224, 138, 138);
+          background-color:rgb(43, 38, 38);
+          transform: translateY(-2px);
+        }
+
+        @media (max-width: 768px) {
+          .favorites-title {
+            font-size: 1.5rem;
+          }
+
+          .home-button {
+            padding: 0.5rem 0.75rem;
+            font-size: 0.9rem;
+          }
+
+          .apartment-image {
+            height: 150px;
+          }
+
+          .card-title {
+            font-size: 1rem;
+          }
+
+          .card-address,
+          .card-price,
+          .card-area {
+            font-size: 0.85rem;
+          }
+
+          .favorite-button {
+            font-size: 0.85rem;
+            padding: 0.5rem 0.75rem;
+          }
+        }
+      `}</style>
+    </Container>
+  );
+};
+
+export default Favorites;
