@@ -7,6 +7,9 @@ import { FaHeart, FaRegHeart, FaArrowLeft } from 'react-icons/fa';
 import { toast } from 'react-toastify';
 import axios from 'axios';
 
+// ✅ добавили
+import { addApartmentView } from '../services/api';
+
 const ApartmentDetails = () => {
   const { id } = useParams();
   const { user } = useContext(AuthContext);
@@ -37,6 +40,17 @@ const ApartmentDetails = () => {
 
     fetchApartment();
   }, [id]);
+
+  // ✅ НОВОЕ: записываем просмотр
+  useEffect(() => {
+    // Записываем только если вошел клиент
+    if (user && user.role === 'Client') {
+      addApartmentView(id).catch((err) => {
+        // не мешаем пользователю — просто молча игнорим
+        console.log('View history error (ignored):', err?.response?.data || err.message);
+      });
+    }
+  }, [id, user]);
 
   useEffect(() => {
     const checkFavorite = async () => {
@@ -251,32 +265,32 @@ const ApartmentDetails = () => {
       </div>
 
       <div className="realtor-info">
-  <h3 className="section-title">Контактное лицо</h3>
-  {apartment.realtor ? (
-    <p>
-      Имя: {apartment.realtor.firstName} {apartment.realtor.lastName} <br />
-      Телефон: {apartment.realtor.phone || 'Не указан'}
-    </p>
-  ) : null}
-  {apartment.client ? (
-    <p>
-      Имя: {apartment.client.firstName} {apartment.client.lastName} <br />
-      Телефон: {apartment.client.phone || 'Не указан'}
-    </p>
-  ) : null}
-  {!apartment.realtor && !apartment.client && (
-    <p>Контактное лицо не указано.</p>
-  )}
-</div>
+        <h3 className="section-title">Контактное лицо</h3>
+        {apartment.realtor ? (
+          <p>
+            Имя: {apartment.realtor.firstName} {apartment.realtor.lastName} <br />
+            Телефон: {apartment.realtor.phone || 'Не указан'}
+          </p>
+        ) : null}
+        {apartment.client ? (
+          <p>
+            Имя: {apartment.client.firstName} {apartment.client.lastName} <br />
+            Телефон: {apartment.client.phone || 'Не указан'}
+          </p>
+        ) : null}
+        {!apartment.realtor && !apartment.client && (
+          <p>Контактное лицо не указано.</p>
+        )}
+      </div>
 
-<style jsx>{`
-  .realtor-info {
-    margin-top: 2rem;
-    padding: 1.5rem;
-    background-color: #f7fafc;
-    border-radius: 12px;
-  }
-`}</style>
+      <style jsx>{`
+        .realtor-info {
+          margin-top: 2rem;
+          padding: 1.5rem;
+          background-color: #f7fafc;
+          border-radius: 12px;
+        }
+      `}</style>
 
       <style jsx>{`
         .apartment-image {
@@ -341,7 +355,7 @@ const ApartmentDetails = () => {
         }
 
         .contact-button {
-          background-color:rgb(55, 60, 68);
+          background-color: rgb(55, 60, 68);
           border: none;
           padding: 0.75rem 1.5rem;
           font-size: 1rem;
@@ -351,7 +365,7 @@ const ApartmentDetails = () => {
         }
 
         .contact-button:hover {
-          background-color:rgb(9, 10, 11);
+          background-color: rgb(9, 10, 11);
           transform: translateY(-2px);
         }
 
@@ -369,7 +383,7 @@ const ApartmentDetails = () => {
         }
 
         .favorite-button:hover {
-        background-color:rgb(221, 38, 38);
+          background-color: rgb(221, 38, 38);
           border-color: #cbd5e0;
           transform: translateY(-2px);
         }
