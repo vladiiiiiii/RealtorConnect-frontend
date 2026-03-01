@@ -1,42 +1,46 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { Container, Row, Col, Card, Button } from 'react-bootstrap';
-import { AuthContext } from '../context/AuthContext';
-import axios from 'axios';
-import { FaHeart, FaHome } from 'react-icons/fa';
-import { toast } from 'react-toastify';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect, useContext } from "react";
+import { Container, Row, Col, Card, Button } from "react-bootstrap";
+import { AuthContext } from "../context/AuthContext";
+import { FaHeart, FaHome } from "react-icons/fa";
+import { toast } from "react-toastify";
+import { Link, useLocation } from "react-router-dom";
+
+import {
+  API_BASE_URL,
+  getMyFavorites,
+  removeFavorite,
+  getViewedApartmentIds,
+} from "../services/api";
 
 const Favorites = () => {
   const { user } = useContext(AuthContext);
-  const [favorites, setFavorites] = useState([]);
+  const location = useLocation();
+
+  const [favorites, setFavorites] = useState([]); // apartments
+  const [viewedIds, setViewedIds] = useState(new Set());
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Загружаем избранные квартиры
+  // Загружаем избранные квартиры (как у тебя было)
   useEffect(() => {
     const fetchFavorites = async () => {
-      if (!user || user.role !== 'Client') {
-        setError('Пожалуйста, войдите как клиент, чтобы просмотреть избранное.');
+      if (!user || user.role !== "Client") {
+        setError("Пожалуйста, войдите как клиент, чтобы просмотреть избранное.");
         setLoading(false);
         return;
       }
 
       setLoading(true);
       setError(null);
+
       try {
-        const response = await axios.get(
-          `http://localhost:5000/api/Clients/${user.id}/Favorites`,
-          {
-            headers: {
-              Authorization: `Bearer ${user.token}`,
-            },
-          }
-        );
-        const favoritesData = response.data.$values || response.data;
-        setFavorites(favoritesData.map((fav) => fav.apartment));
+        const response = await getMyFavorites(user.id);
+        const favoritesData = response.data?.$values || response.data || [];
+        setFavorites(favoritesData.map((fav) => fav.apartment).filter(Boolean));
       } catch (err) {
-        console.error('Error fetching favorites:', err);
-        setError('Не удалось загрузить избранное');
+        console.error("Error fetching favorites:", err);
+        setError("Не удалось загрузить избранное");
       } finally {
         setLoading(false);
       }
@@ -45,26 +49,37 @@ const Favorites = () => {
     fetchFavorites();
   }, [user]);
 
-  // Обработчик удаления из избранного
+  // ✅ Подгружаем просмотренные (чтобы серило + бейдж)
+  useEffect(() => {
+    const loadViewed = async () => {
+      if (!(user && user.role === "Client")) {
+        setViewedIds(new Set());
+        return;
+      }
+
+      try {
+        const res = await getViewedApartmentIds();
+        const ids = res.data?.$values || res.data;
+        const arr = Array.isArray(ids) ? ids.map(Number) : [];
+        setViewedIds(new Set(arr));
+      } catch (e) {
+        setViewedIds(new Set());
+      }
+    };
+
+    // ✅ чтобы после возврата из деталей обновилось
+    loadViewed();
+  }, [user, location.pathname]);
+
+  // Обработчик удаления из избранного (как у тебя было)
   const removeFromFavorites = async (apartmentId) => {
     try {
-      await axios.delete(
-        `http://localhost:5000/api/Clients/${user.id}/Favorites/${apartmentId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${user.token}`,
-          },
-        }
-      );
-      setFavorites(favorites.filter((fav) => fav.id !== apartmentId));
-      toast.success('Квартира удалена из избранного!', {
-        position: "top-right",
-      });
+      await removeFavorite(user.id, apartmentId);
+      setFavorites((prev) => prev.filter((fav) => fav.id !== apartmentId));
+      toast.success("Квартира удалена из избранного!", { position: "top-right" });
     } catch (err) {
-      console.error('Error removing from favorites:', err);
-      toast.error('Ошибка при удалении из избранного', {
-        position: "top-right",
-      });
+      console.error("Error removing from favorites:", err);
+      toast.error("Ошибка при удалении из избранного", { position: "top-right" });
     }
   };
 
@@ -104,46 +119,55 @@ const Favorites = () => {
         </div>
       ) : (
         <Row>
-          {favorites.map((apartment) => (
-            <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
-              <Link to={`/apartments/${apartment.id}`} className="card-link">
-                <Card className="apartment-card">
-                  <div className="image-wrapper">
-                    <Card.Img
-                      variant="top"
-                      src={
-                        apartment.photoUrl
-                          ? `http://localhost:5000${apartment.photoUrl}`
-                          : 'https://via.placeholder.com/300x200?text=Нет+фото'
-                      }
-                      alt={apartment.address}
-                      className="apartment-image"
-                    />
-                  </div>
-                  <Card.Body className="card-body">
-                    <div className="card-details">
-                      <h5 className="card-title">
-                        {apartment.rooms}-комнатная квартира
-                      </h5>
-                      <p className="card-address">{apartment.address}</p>
-                      <p className="card-price">{apartment.price.toLocaleString()} ₽</p>
-                      <p className="card-area">Площадь: {apartment.area} м²</p>
+          {favorites.map((apartment) => {
+            const isViewed = viewedIds.has(Number(apartment.id));
+
+            return (
+              <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
+                <Link to={`/apartments/${apartment.id}`} className="card-link">
+                  <Card className={`apartment-card ${isViewed ? "viewed" : ""}`}>
+                    <div className="image-wrapper">
+                      <Card.Img
+                        variant="top"
+                        src={
+                          apartment.photoUrl
+                            ? `${API_BASE_URL}${apartment.photoUrl}`
+                            : "https://via.placeholder.com/300x200?text=Нет+фото"
+                        }
+                        alt={apartment.address}
+                        className={`apartment-image ${isViewed ? "viewed-img" : ""}`}
+                      />
+
+                      {/* ✅ Бейдж "Просмотрено" как Авито */}
+                      {isViewed && <div className="viewed-badge">Просмотрено</div>}
                     </div>
-                    <Button
-                      className="favorite-button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        removeFromFavorites(apartment.id);
-                      }}
-                    >
-                      <FaHeart className="me-2" /> Удалить из избранного
-                    </Button>
-                  </Card.Body>
-                </Card>
-              </Link>
-            </Col>
-          ))}
+
+                    <Card.Body className="card-body">
+                      <div className="card-details">
+                        <h5 className="card-title">{apartment.rooms}-комнатная квартира</h5>
+                        <p className="card-address">{apartment.address}</p>
+                        <p className="card-price">
+                          {Number(apartment.price).toLocaleString()} ₽
+                        </p>
+                        <p className="card-area">Площадь: {apartment.area} м²</p>
+                      </div>
+
+                      <Button
+                        className="favorite-button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          removeFromFavorites(apartment.id);
+                        }}
+                      >
+                        <FaHeart className="me-2" /> Удалить из избранного
+                      </Button>
+                    </Card.Body>
+                  </Card>
+                </Link>
+              </Col>
+            );
+          })}
         </Row>
       )}
 
@@ -218,13 +242,36 @@ const Favorites = () => {
         }
 
         .image-wrapper {
-          position: relative;
+          position: relative; /* ✅ нужно для бейджа */
         }
 
         .apartment-image {
           height: 180px;
           object-fit: cover;
           border-radius: 12px 12px 0 0;
+        }
+
+        /* ✅ просмотрено: серость + бейдж */
+        .apartment-card.viewed {
+          opacity: 0.78;
+        }
+
+        .viewed-img {
+          filter: grayscale(35%);
+        }
+
+        .viewed-badge {
+          position: absolute;
+          left: 10px;
+          top: 10px;
+          background: rgba(17, 24, 39, 0.65);
+          color: #fff;
+          font-size: 12px;
+          font-weight: 600;
+          padding: 6px 10px;
+          border-radius: 999px;
+          backdrop-filter: blur(2px);
+          pointer-events: none;
         }
 
         .card-body {
@@ -278,8 +325,8 @@ const Favorites = () => {
         }
 
         .favorite-button:hover {
-          border-color:rgb(224, 138, 138);
-          background-color:rgb(43, 38, 38);
+          border-color: rgb(224, 138, 138);
+          background-color: rgb(43, 38, 38);
           transform: translateY(-2px);
         }
 

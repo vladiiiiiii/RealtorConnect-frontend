@@ -1,89 +1,99 @@
-import React, { useState, useEffect, useContext, useCallback } from 'react';
-import { Container, Row, Col, Nav, Image, Button, Modal, Form, Alert } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
-import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+// src/pages/Profile.jsx
+import React, { useState, useEffect, useContext, useCallback } from "react";
+import { Container, Row, Col, Nav, Image, Button, Modal, Form, Alert } from "react-bootstrap";
+import { Link } from "react-router-dom";
+import { AuthContext } from "../context/AuthContext";
+import {
+  API_BASE_URL,
+  getMyProfile,
+  updateMyProfile,
+  uploadMyProfilePhoto,
+  getStatuses,
+  getMyApartments,
+  addApartment,
+  uploadApartmentPhoto,
+  updateApartment,
+} from "../services/api";
 
 const Profile = () => {
   const { user, setUser } = useContext(AuthContext);
+
   const [profileData, setProfileData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Settings modal
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phone: '',
+    firstName: "",
+    lastName: "",
+    phone: "",
   });
   const [settingsPhoto, setSettingsPhoto] = useState(null);
   const [settingsError, setSettingsError] = useState(null);
   const [formErrors, setFormErrors] = useState({});
 
+  // Add apartment modal
   const [showAddModal, setShowAddModal] = useState(false);
   const [addFormData, setAddFormData] = useState({
-    address: '',
-    rooms: '',
-    area: '',
-    price: '',
-    description: '',
-    statusId: '1',
+    address: "",
+    rooms: "",
+    area: "",
+    price: "",
+    description: "",
+    statusId: "1",
+    floor: "0",
+    housingType: "Новостройка",
   });
   const [addPhoto, setAddPhoto] = useState(null);
   const [addError, setAddError] = useState(null);
+
+  // statuses
   const [statuses, setStatuses] = useState([]);
   const [statusError, setStatusError] = useState(null);
 
+  // edit apartment selection
   const [showSelectEditModal, setShowSelectEditModal] = useState(false);
   const [myApartments, setMyApartments] = useState([]);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
   const [selectError, setSelectError] = useState(null);
 
+  // edit apartment modal
   const [showEditModal, setShowEditModal] = useState(false);
   const [editFormData, setEditFormData] = useState({
-    address: '',
-    rooms: '',
-    area: '',
-    price: '',
-    description: '',
-    statusId: '',
+    address: "",
+    rooms: "",
+    area: "",
+    price: "",
+    description: "",
+    statusId: "1",
+    floor: "0",
+    housingType: "Новостройка",
   });
   const [editPhoto, setEditPhoto] = useState(null);
   const [editError, setEditError] = useState(null);
 
+  const housingTypes = ["Новостройка", "Вторичное", "Нежилое_помещение"];
+
   const fetchProfileData = useCallback(async () => {
     if (!user) {
-      setError('Пользователь не авторизован');
+      setError("Пользователь не авторизован");
       setLoading(false);
       return;
     }
 
     try {
-      const role = user.role;
-      const userId = user.id;
-      const token = localStorage.getItem('token');
-      const endpoint =
-        role === 'Realtor'
-          ? `http://localhost:5000/api/realtors/${userId}`
-          : `http://localhost:5000/api/clientprofile/me`;
+      const res = await getMyProfile();
+      setProfileData(res.data);
 
-      const response = await axios.get(endpoint, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      setProfileData(response.data);
       setSettingsFormData({
-        firstName: response.data.firstName || '',
-        lastName: response.data.lastName || '',
-        email: response.data.email || '',
-        phone: response.data.phone || '',
+        firstName: res.data.firstName || "",
+        lastName: res.data.lastName || "",
+        phone: res.data.phone || "",
       });
     } catch (err) {
-      console.error('Error fetching profile data:', err);
-      setError('Не удалось загрузить данные профиля');
+      console.error("Error fetching profile data:", err);
+      setError("Не удалось загрузить данные профиля");
     } finally {
       setLoading(false);
     }
@@ -91,70 +101,53 @@ const Profile = () => {
 
   const fetchStatuses = useCallback(async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/apartments/statuses');
-      const statusesData = response.data.$values || response.data;
-      if (Array.isArray(statusesData) && statusesData.length > 0) {
-        setStatuses(statusesData);
-      } else {
-        throw new Error('Statuses data is not an array or is empty');
-      }
+      const res = await getStatuses();
+      const data = res.data?.$values || res.data;
+      if (Array.isArray(data) && data.length > 0) setStatuses(data);
+      else throw new Error("Statuses not array or empty");
     } catch (err) {
-      console.error('Error fetching statuses:', err);
-      setStatusError('Не удалось загрузить статусы. Попробуйте позже.');
+      console.error("Error fetching statuses:", err);
+      setStatusError("Не удалось загрузить статусы. Попробуйте позже.");
       setStatuses([]);
     }
   }, []);
 
-  const fetchMyApartments = useCallback(async () => {
+  const fetchMyApts = useCallback(async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/apartments/my-apartments', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      const apartmentsData = response.data.$values || response.data;
-      setMyApartments(apartmentsData);
+      const res = await getMyApartments();
+      const data = res.data?.$values || res.data;
+      setMyApartments(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Error fetching my apartments:', err);
-      setSelectError('Не удалось загрузить ваши квартиры.');
+      console.error("Error fetching my apartments:", err);
+      setSelectError("Не удалось загрузить ваши квартиры.");
     }
   }, []);
 
   useEffect(() => {
     fetchProfileData();
     fetchStatuses();
-    fetchMyApartments();
-  }, [user, fetchProfileData, fetchStatuses, fetchMyApartments]);
+    fetchMyApts();
+  }, [fetchProfileData, fetchStatuses, fetchMyApts]);
 
+  // ---- Settings handlers ----
   const handleSettingsInputChange = (e) => {
     const { name, value } = e.target;
-    setSettingsFormData({ ...settingsFormData, [name]: value });
-    setFormErrors({ ...formErrors, [name]: '' });
+    setSettingsFormData((prev) => ({ ...prev, [name]: value }));
+    setFormErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
   const handleSettingsPhotoChange = (e) => {
-    setSettingsPhoto(e.target.files[0]);
+    setSettingsPhoto(e.target.files?.[0] || null);
   };
 
-  const validateForm = () => {
-    const errors = {};
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const validatePhone = (phone) => {
+    if (!phone) return null;
+    const cleaned = phone.replace(/[^0-9+]/g, "");
     const phoneRegex = /^(?:\+7|8)\d{10}$/;
-
-    if (settingsFormData.email && settingsFormData.email !== profileData.email) {
-      if (!emailRegex.test(settingsFormData.email)) {
-        errors.email = 'Пожалуйста, введите корректный email';
-      }
+    if (!phoneRegex.test(cleaned)) {
+      return "Пожалуйста, введите корректный российский номер (+79991234567 или 89991234567)";
     }
-
-    if (settingsFormData.phone && settingsFormData.phone !== profileData.phone) {
-      const cleanedPhone = settingsFormData.phone.replace(/[^0-9+]/g, '');
-      if (!phoneRegex.test(cleanedPhone)) {
-        errors.phone = 'Пожалуйста, введите корректный российский номер телефона (например, +79991234567 или 89991234567)';
-      }
-    }
-
-    return errors;
+    return null;
   };
 
   const handleSettingsSubmit = async (e) => {
@@ -162,179 +155,96 @@ const Profile = () => {
     setSettingsError(null);
     setFormErrors({});
 
-    const validationErrors = validateForm();
-    if (Object.keys(validationErrors).length > 0) {
-      setFormErrors(validationErrors);
+    // validate phone
+    const phoneErr = validatePhone(settingsFormData.phone);
+    if (phoneErr) {
+      setFormErrors({ phone: phoneErr });
       return;
     }
 
     try {
-      const role = user.role;
-      const userId = user.id.toString();
-      const endpoint =
-        role === 'Realtor'
-          ? `http://localhost:5000/api/realtors/${userId}`
-          : `http://localhost:5000/api/clientprofile/me`;
+      // 1) update profile fields
+      const payload = {
+        firstName: settingsFormData.firstName.trim(),
+        lastName: settingsFormData.lastName.trim(),
+        phone: settingsFormData.phone ? settingsFormData.phone.replace(/[^0-9+]/g, "") : null,
+      };
 
-      const updatedProfile = { id: userId };
-      if (settingsFormData.firstName && settingsFormData.firstName !== profileData.firstName) {
-        updatedProfile.firstName = settingsFormData.firstName;
-      }
-      if (settingsFormData.lastName && settingsFormData.lastName !== profileData.lastName) {
-        updatedProfile.lastName = settingsFormData.lastName;
-      }
-      if (settingsFormData.email && settingsFormData.email !== profileData.email) {
-        updatedProfile.email = settingsFormData.email;
-      }
-      if (settingsFormData.phone && settingsFormData.phone !== profileData.phone) {
-        updatedProfile.phone = settingsFormData.phone.replace(/[^0-9+]/g, '');
-      }
+      await updateMyProfile(payload);
 
-      const hasProfileChanges = Object.keys(updatedProfile).length > 1;
-      let profileUpdated = false;
-
-      // Обновляем данные профиля
-      if (hasProfileChanges) {
-        try {
-          await axios.put(endpoint, updatedProfile, {
-            headers: {
-              Authorization: `Bearer ${localStorage.getItem('token')}`,
-            },
-          });
-          profileUpdated = true;
-        } catch (err) {
-          console.error('Error updating profile data:', err);
-          throw new Error(err.response?.data?.message || 'Не удалось обновить данные профиля');
-        }
-      }
-
-      // Загружаем фото, если выбрано
+      // 2) upload photo if selected
       if (settingsPhoto) {
-        try {
-          const formDataPhoto = new FormData();
-          formDataPhoto.append('file', settingsPhoto);
-          const photoEndpoint =
-            role === 'Realtor'
-              ? `http://localhost:5000/api/realtors/${userId}/upload-photo`
-              : `http://localhost:5000/api/clients/${userId}/upload-photo`;
-
-          await axios.post(photoEndpoint, formDataPhoto, {
-            headers: {
-              Authorization: `Bearer ${localStorage.getItem('token')}`,
-              'Content-Type': 'multipart/form-data',
-            },
-          });
-        } catch (err) {
-          console.error('Error uploading photo:', err);
-          // Если данные профиля уже обновлены, не прерываем выполнение
-          if (profileUpdated || !hasProfileChanges) {
-            setSettingsError('Данные профиля обновлены, но не удалось загрузить фото: ' + (err.response?.data?.message || 'Ошибка загрузки'));
-          } else {
-            throw new Error('Не удалось загрузить фото: ' + (err.response?.data?.message || 'Ошибка загрузки'));
-          }
-        }
+        const formData = new FormData();
+        formData.append("file", settingsPhoto);
+        await uploadMyProfilePhoto(formData);
       }
 
-      // Получаем актуальные данные с сервера
-      try {
-        await fetchProfileData();
-      } catch (err) {
-        console.error('Error fetching updated profile data:', err);
-        // Если данные профиля уже обновлены, показываем предупреждение, но не ошибку
-        if (profileUpdated || settingsPhoto) {
-          setSettingsError('Данные обновлены, но не удалось загрузить актуальную информацию: ' + (err.response?.data?.message || 'Ошибка загрузки'));
-        } else {
-          throw new Error('Не удалось загрузить актуальные данные профиля');
-        }
-      }
+      // 3) refetch
+      await fetchProfileData();
 
-      // Обновляем данные пользователя в контексте
-      setUser({
-        ...user,
-        firstName: settingsFormData.firstName || user.firstName,
-        lastName: settingsFormData.lastName || user.lastName,
-        email: settingsFormData.email || user.email,
-        phone: settingsFormData.phone || user.phone,
-      });
+      // 4) update auth context (чтобы в UI сразу обновилось имя)
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              firstName: payload.firstName,
+              lastName: payload.lastName,
+              phone: payload.phone,
+            }
+          : prev
+      );
 
       setShowSettingsModal(false);
+      setSettingsPhoto(null);
     } catch (err) {
-      console.error('Error in handleSettingsSubmit:', err);
-      setSettingsError(err.message || 'Ошибка при обновлении профиля');
+      console.error("Error updating profile:", err);
+      setSettingsError(err.response?.data?.message || err.message || "Ошибка при обновлении профиля");
     }
   };
 
+  // ---- Add apartment handlers ----
   const handleAddInputChange = (e) => {
     const { name, value } = e.target;
-    setAddFormData({ ...addFormData, [name]: value });
+    setAddFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleAddFileChange = (e) => {
-    setAddPhoto(e.target.files[0]);
-  };
+  const handleAddFileChange = (e) => setAddPhoto(e.target.files?.[0] || null);
 
   const handleAddSubmit = async (e) => {
     e.preventDefault();
     setAddError(null);
 
     if (!addFormData.address || !addFormData.rooms || !addFormData.area || !addFormData.price) {
-      setAddError('Пожалуйста, заполните все обязательные поля');
-      return;
-    }
-
-    if (addFormData.rooms < 1) {
-      setAddError('Количество комнат должно быть больше 0');
-      return;
-    }
-
-    if (addFormData.area < 0) {
-      setAddError('Площадь не может быть меньше 0');
-      return;
-    }
-
-    if (parseFloat(addFormData.price) <= 0) {
-      setAddError('Цена должна быть больше 0');
+      setAddError("Пожалуйста, заполните все обязательные поля");
       return;
     }
 
     try {
-      const newApartment = {
+      const apartment = {
         address: addFormData.address,
         rooms: parseInt(addFormData.rooms),
         area: parseFloat(addFormData.area),
         price: parseFloat(addFormData.price),
         description: addFormData.description || null,
         statusId: parseInt(addFormData.statusId) || 1,
+        floor: parseInt(addFormData.floor) || 0,
+        housingType: addFormData.housingType,
       };
 
-      const response = await axios.post('http://localhost:5000/api/apartments', newApartment, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
+      const res = await addApartment(apartment);
+      const newApartmentId = res.data?.id;
 
-      if (addPhoto) {
-        const formDataPhoto = new FormData();
-        formDataPhoto.append('file', addPhoto);
-        await axios.post(`http://localhost:5000/api/apartments/${response.data.id}/upload-photo`, formDataPhoto, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-            'Content-Type': 'multipart/form-data',
-          },
-        });
+      if (addPhoto && newApartmentId) {
+        const fd = new FormData();
+        fd.append("file", addPhoto);
+        await uploadApartmentPhoto(newApartmentId, fd);
       }
 
-      const updatedApartments = await axios.get('http://localhost:5000/api/apartments/my-apartments', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      setMyApartments(updatedApartments.data.$values || updatedApartments.data);
-
+      await fetchMyApts();
       handleCloseAddModal();
     } catch (err) {
-      console.error('Error adding apartment:', err);
-      setAddError(err.response?.data?.message || 'Ошибка при добавлении квартиры');
+      console.error("Error adding apartment:", err);
+      setAddError(err.response?.data?.message || "Ошибка при добавлении квартиры");
     }
   };
 
@@ -342,149 +252,121 @@ const Profile = () => {
     setShowAddModal(false);
     setAddError(null);
     setAddFormData({
-      address: '',
-      rooms: '',
-      area: '',
-      price: '',
-      description: '',
-      statusId: '1',
+      address: "",
+      rooms: "",
+      area: "",
+      price: "",
+      description: "",
+      statusId: "1",
+      floor: "0",
+      housingType: "Новостройка",
     });
     setAddPhoto(null);
   };
 
-  const handleSelectApartmentChange = (e) => {
-    setSelectedApartmentId(e.target.value);
-  };
+  // ---- Select/Edit apartment ----
+  const handleSelectApartmentChange = (e) => setSelectedApartmentId(e.target.value);
 
   const handleSelectSubmit = (e) => {
     e.preventDefault();
     setSelectError(null);
 
     if (!selectedApartmentId) {
-      setSelectError('Пожалуйста, выберите квартиру для редактирования');
+      setSelectError("Пожалуйста, выберите квартиру для редактирования");
       return;
     }
 
-    const selectedApartment = myApartments.find((apt) => apt.id === parseInt(selectedApartmentId));
-    if (selectedApartment) {
-      setEditFormData({
-        address: selectedApartment.address,
-        rooms: selectedApartment.rooms,
-        area: selectedApartment.area,
-        price: selectedApartment.price,
-        description: selectedApartment.description || '',
-        statusId: selectedApartment.statusId.toString(),
-      });
-      setShowSelectEditModal(false);
-      setShowEditModal(true);
-    } else {
-      setSelectError('Выбранная квартира не найдена');
+    const apt = myApartments.find((x) => x.id === parseInt(selectedApartmentId));
+    if (!apt) {
+      setSelectError("Выбранная квартира не найдена");
+      return;
     }
+
+    setEditFormData({
+      address: apt.address || "",
+      rooms: apt.rooms ?? "",
+      area: apt.area ?? "",
+      price: apt.price ?? "",
+      description: apt.description || "",
+      statusId: String(apt.statusId ?? 1),
+      floor: String(apt.floor ?? 0),
+      housingType: apt.housingType || "Новостройка",
+    });
+
+    setShowSelectEditModal(false);
+    setShowEditModal(true);
   };
 
   const handleEditInputChange = (e) => {
     const { name, value } = e.target;
-    setEditFormData({ ...editFormData, [name]: value });
+    setEditFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleEditFileChange = (e) => {
-    setEditPhoto(e.target.files[0]);
-  };
+  const handleEditFileChange = (e) => setEditPhoto(e.target.files?.[0] || null);
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     setEditError(null);
 
+    if (!selectedApartmentId) {
+      setEditError("Не выбрана квартира");
+      return;
+    }
     if (!editFormData.address || !editFormData.rooms || !editFormData.area || !editFormData.price) {
-      setEditError('Пожалуйста, заполните все обязательные поля');
-      return;
-    }
-
-    if (editFormData.rooms < 1) {
-      setEditError('Количество комнат должно быть больше 0');
-      return;
-    }
-
-    if (editFormData.area < 0) {
-      setEditError('Площадь не может быть меньше 0');
-      return;
-    }
-
-    if (parseFloat(editFormData.price) <= 0) {
-      setEditError('Цена должна быть больше 0');
+      setEditError("Пожалуйста, заполните все обязательные поля");
       return;
     }
 
     try {
-      const updatedApartment = {
+      const aptOriginal = myApartments.find((x) => x.id === parseInt(selectedApartmentId));
+      if (!aptOriginal) throw new Error("Apartment not found in myApartments");
+
+      const payload = {
         id: parseInt(selectedApartmentId),
         address: editFormData.address,
         rooms: parseInt(editFormData.rooms),
         area: parseFloat(editFormData.area),
         price: parseFloat(editFormData.price),
         description: editFormData.description || null,
-        statusId: parseInt(editFormData.statusId),
-        realtorId: myApartments.find((apt) => apt.id === parseInt(selectedApartmentId)).realtorId,
-        clientId: myApartments.find((apt) => apt.id === parseInt(selectedApartmentId)).clientId,
+        statusId: parseInt(editFormData.statusId) || 1,
+        floor: parseInt(editFormData.floor) || 0,
+        housingType: editFormData.housingType,
+        realtorId: aptOriginal.realtorId ?? null,
+        clientId: aptOriginal.clientId ?? null,
       };
 
-      await axios.put(`http://localhost:5000/api/apartments/${selectedApartmentId}`, updatedApartment, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
+      await updateApartment(selectedApartmentId, payload);
 
       if (editPhoto) {
-        const formDataPhoto = new FormData();
-        formDataPhoto.append('file', editPhoto);
-        await axios.post(`http://localhost:5000/api/apartments/${selectedApartmentId}/upload-photo`, formDataPhoto, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-            'Content-Type': 'multipart/form-data',
-          },
-        });
+        const fd = new FormData();
+        fd.append("file", editPhoto);
+        await uploadApartmentPhoto(selectedApartmentId, fd);
       }
 
-      const updatedApartments = await axios.get('http://localhost:5000/api/apartments/my-apartments', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      setMyApartments(updatedApartments.data.$values || updatedApartments.data);
-
+      await fetchMyApts();
       setShowEditModal(false);
       setSelectedApartmentId(null);
+      setEditPhoto(null);
     } catch (err) {
-      console.error('Error editing apartment:', err);
-      setEditError(err.response?.data?.message || 'Ошибка при редактировании квартиры');
+      console.error("Error editing apartment:", err);
+      setEditError(err.response?.data?.message || err.message || "Ошибка при редактировании квартиры");
     }
   };
 
   const handleCloseEditModal = () => {
     setShowEditModal(false);
     setEditError(null);
-    setEditFormData({
-      address: '',
-      rooms: '',
-      area: '',
-      price: '',
-      description: '',
-      statusId: '',
-    });
     setEditPhoto(null);
   };
 
-  if (loading) {
-    return <Container className="my-5"><p>Загрузка данных...</p></Container>;
-  }
+  // ---- Render ----
+  if (loading) return <Container className="my-5"><p>Загрузка...</p></Container>;
+  if (error) return <Container className="my-5"><p>{error}</p></Container>;
+  if (!profileData) return <Container className="my-5"><p>Данные профиля отсутствуют</p></Container>;
 
-  if (error) {
-    return <Container className="my-5"><p>{error}</p></Container>;
-  }
-
-  if (!profileData) {
-    return <Container className="my-5"><p>Данные профиля отсутствуют</p></Container>;
-  }
+  const photoSrc = profileData.photoUrl
+    ? `${API_BASE_URL}${profileData.photoUrl}`
+    : "https://via.placeholder.com/300x400?text=No+Photo";
 
   return (
     <div>
@@ -496,12 +378,18 @@ const Profile = () => {
           <Nav.Link as={Link} to="/" className="sub-nav-link">
             Главная
           </Nav.Link>
-          <Nav.Link as={Button} onClick={() => setShowAddModal(true)} className="sub-nav-link">
-            Добавить квартиру
-          </Nav.Link>
-          <Nav.Link as={Button} onClick={() => setShowSelectEditModal(true)} className="sub-nav-link">
-            Изменить квартиру
-          </Nav.Link>
+
+          {/* Добавлять/редактировать квартиры логичнее показывать только Client/Realtor */}
+          {(profileData.role === "Client" || profileData.role === "Realtor") && (
+            <>
+              <Nav.Link as={Button} onClick={() => setShowAddModal(true)} className="sub-nav-link">
+                Добавить квартиру
+              </Nav.Link>
+              <Nav.Link as={Button} onClick={() => setShowSelectEditModal(true)} className="sub-nav-link">
+                Изменить квартиру
+              </Nav.Link>
+            </>
+          )}
         </Nav>
       </Container>
 
@@ -509,42 +397,33 @@ const Profile = () => {
         <Row className="align-items-center">
           <Col md={4} className="text-center">
             <Image
-              src={
-                profileData.photoUrl
-                  ? `http://localhost:5000${profileData.photoUrl}`
-                  : 'https://via.placeholder.com/150'
-              }
+              src={photoSrc}
               alt={`${profileData.firstName} ${profileData.lastName}`}
               className="profile-image"
-              style={{ width: '300px', height: '400px', objectFit: 'cover' }}
+              style={{ width: "300px", height: "400px", objectFit: "cover", borderRadius: "12px" }}
             />
           </Col>
+
           <Col md={8} className="profile-details">
-            <h2>
-              {profileData.firstName} {profileData.lastName}
-            </h2>
-            <p>
-              <strong>ID:</strong> {profileData.id}
-            </p>
-            <p>
-              <strong>ID группы:</strong> {profileData.groupId || profileData.groupClientId || 'None'}
-            </p>
-            <p>
-              <strong>Номер телефона:</strong> {profileData.phone}
-            </p>
-            <p>
-              <strong>Почта:</strong> {profileData.email}
-            </p>
+            <h2>{profileData.firstName} {profileData.lastName}</h2>
+
+            <p><strong>Роль:</strong> {profileData.role}</p>
+            <p><strong>ID:</strong> {profileData.id}</p>
+
+            <p><strong>Номер телефона:</strong> {profileData.phone || "—"}</p>
+            <p><strong>Почта:</strong> {profileData.email}</p>
           </Col>
         </Row>
       </Container>
 
+      {/* SETTINGS MODAL */}
       <Modal show={showSettingsModal} onHide={() => setShowSettingsModal(false)}>
         <Modal.Header closeButton>
           <Modal.Title>Настройки профиля</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {settingsError && <Alert variant="warning">{settingsError}</Alert>}
+
           <Form onSubmit={handleSettingsSubmit}>
             <Form.Group className="mb-3" controlId="formFirstName">
               <Form.Label>Имя</Form.Label>
@@ -555,10 +434,9 @@ const Profile = () => {
                 onChange={handleSettingsInputChange}
                 placeholder="Введите имя"
                 isInvalid={!!formErrors.firstName}
+                required
               />
-              <Form.Control.Feedback type="invalid">
-                {formErrors.firstName}
-              </Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">{formErrors.firstName}</Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formLastName">
@@ -570,25 +448,18 @@ const Profile = () => {
                 onChange={handleSettingsInputChange}
                 placeholder="Введите фамилию"
                 isInvalid={!!formErrors.lastName}
+                required
               />
-              <Form.Control.Feedback type="invalid">
-                {formErrors.lastName}
-              </Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">{formErrors.lastName}</Form.Control.Feedback>
             </Form.Group>
 
+            {/* Email read-only (пока бэк не принимает) */}
             <Form.Group className="mb-3" controlId="formEmail">
               <Form.Label>Email</Form.Label>
-              <Form.Control
-                type="email"
-                name="email"
-                value={settingsFormData.email}
-                onChange={handleSettingsInputChange}
-                placeholder="Введите email"
-                isInvalid={!!formErrors.email}
-              />
-              <Form.Control.Feedback type="invalid">
-                {formErrors.email}
-              </Form.Control.Feedback>
+              <Form.Control type="email" value={profileData.email} disabled />
+              <Form.Text className="text-muted">
+                Email пока нельзя менять через этот экран (можно добавить позже).
+              </Form.Text>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formPhone">
@@ -598,22 +469,15 @@ const Profile = () => {
                 name="phone"
                 value={settingsFormData.phone}
                 onChange={handleSettingsInputChange}
-                placeholder="Введите номер телефона (например, +79991234567)"
+                placeholder="Например +79991234567"
                 isInvalid={!!formErrors.phone}
               />
-              <Form.Control.Feedback type="invalid">
-                {formErrors.phone}
-              </Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">{formErrors.phone}</Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formPhoto">
               <Form.Label>Фотография</Form.Label>
-              <Form.Control
-                type="file"
-                name="photo"
-                onChange={handleSettingsPhotoChange}
-                accept="image/*"
-              />
+              <Form.Control type="file" name="photo" onChange={handleSettingsPhotoChange} accept="image/*" />
             </Form.Group>
 
             <Button variant="primary" type="submit">
@@ -623,6 +487,7 @@ const Profile = () => {
         </Modal.Body>
       </Modal>
 
+      {/* ADD APARTMENT MODAL */}
       <Modal show={showAddModal} onHide={handleCloseAddModal}>
         <Modal.Header closeButton>
           <Modal.Title>Добавить квартиру</Modal.Title>
@@ -630,101 +495,59 @@ const Profile = () => {
         <Modal.Body>
           {addError && <Alert variant="danger">{addError}</Alert>}
           {statusError && <Alert variant="danger">{statusError}</Alert>}
+
           <Form onSubmit={handleAddSubmit}>
-            <Form.Group className="mb-3" controlId="formAddress">
+            <Form.Group className="mb-3" controlId="addAddress">
               <Form.Label>Адрес *</Form.Label>
-              <Form.Control
-                type="text"
-                name="address"
-                value={addFormData.address}
-                onChange={handleAddInputChange}
-                placeholder="Введите адрес"
-                required
-              />
+              <Form.Control type="text" name="address" value={addFormData.address} onChange={handleAddInputChange} required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formRooms">
-              <Form.Label>Количество комнат *</Form.Label>
-              <Form.Control
-                type="number"
-                name="rooms"
-                value={addFormData.rooms}
-                onChange={handleAddInputChange}
-                placeholder="Введите количество комнат"
-                min="1"
-                required
-              />
+            <Form.Group className="mb-3" controlId="addRooms">
+              <Form.Label>Комнаты *</Form.Label>
+              <Form.Control type="number" name="rooms" value={addFormData.rooms} onChange={handleAddInputChange} min="1" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formArea">
-              <Form.Label>Площадь (м²) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.1"
-                name="area"
-                value={addFormData.area}
-                onChange={handleAddInputChange}
-                placeholder="Введите площадь"
-                min="0"
-                required
-              />
+            <Form.Group className="mb-3" controlId="addArea">
+              <Form.Label>Площадь *</Form.Label>
+              <Form.Control type="number" step="0.1" name="area" value={addFormData.area} onChange={handleAddInputChange} min="0" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formPrice">
-              <Form.Label>Цена (₽) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                name="price"
-                value={addFormData.price}
-                onChange={handleAddInputChange}
-                placeholder="Введите цену"
-                min="1"
-                required
-              />
+            <Form.Group className="mb-3" controlId="addPrice">
+              <Form.Label>Цена *</Form.Label>
+              <Form.Control type="number" step="0.01" name="price" value={addFormData.price} onChange={handleAddInputChange} min="1" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formDescription">
-              <Form.Label>Описание</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={3}
-                name="description"
-                value={addFormData.description}
-                onChange={handleAddInputChange}
-                placeholder="Введите описание (опционально)"
-              />
+            <Form.Group className="mb-3" controlId="addFloor">
+              <Form.Label>Этаж</Form.Label>
+              <Form.Control type="number" name="floor" value={addFormData.floor} onChange={handleAddInputChange} min="0" />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formStatusId">
-              <Form.Label>Статус *</Form.Label>
-              <Form.Select
-                name="statusId"
-                value={addFormData.statusId}
-                onChange={handleAddInputChange}
-                required
-              >
-                <option value="">Выберите статус</option>
-                {statuses.length > 0 ? (
-                  statuses.map((status) => (
-                    <option key={status.id} value={status.id}>
-                      {status.name}
-                    </option>
-                  ))
-                ) : (
-                  <option disabled>Статусы не загружены</option>
-                )}
+            <Form.Group className="mb-3" controlId="addHousingType">
+              <Form.Label>Тип жилья</Form.Label>
+              <Form.Select name="housingType" value={addFormData.housingType} onChange={handleAddInputChange}>
+                {housingTypes.map((t) => (
+                  <option key={t} value={t}>{t.replace("_", " ")}</option>
+                ))}
               </Form.Select>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formPhoto">
-              <Form.Label>Фотография</Form.Label>
-              <Form.Control
-                type="file"
-                name="photo"
-                onChange={handleAddFileChange}
-                accept="image/*"
-              />
+            <Form.Group className="mb-3" controlId="addDesc">
+              <Form.Label>Описание</Form.Label>
+              <Form.Control as="textarea" rows={3} name="description" value={addFormData.description} onChange={handleAddInputChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="addStatus">
+              <Form.Label>Статус</Form.Label>
+              <Form.Select name="statusId" value={addFormData.statusId} onChange={handleAddInputChange} required>
+                {statuses.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="addPhoto">
+              <Form.Label>Фото</Form.Label>
+              <Form.Control type="file" onChange={handleAddFileChange} accept="image/*" />
             </Form.Group>
 
             <Button variant="primary" type="submit" disabled={statuses.length === 0}>
@@ -734,40 +557,31 @@ const Profile = () => {
         </Modal.Body>
       </Modal>
 
+      {/* SELECT EDIT MODAL */}
       <Modal show={showSelectEditModal} onHide={() => setShowSelectEditModal(false)}>
         <Modal.Header closeButton>
-          <Modal.Title>Выберите квартиру для редактирования</Modal.Title>
+          <Modal.Title>Выберите квартиру</Modal.Title>
         </Modal.Header>
         <Modal.Body>
           {selectError && <Alert variant="danger">{selectError}</Alert>}
           <Form onSubmit={handleSelectSubmit}>
-            <Form.Group className="mb-3" controlId="formApartmentSelect">
+            <Form.Group className="mb-3" controlId="selectApartment">
               <Form.Label>Квартира *</Form.Label>
-              <Form.Select
-                value={selectedApartmentId || ''}
-                onChange={handleSelectApartmentChange}
-                required
-              >
+              <Form.Select value={selectedApartmentId || ""} onChange={handleSelectApartmentChange} required>
                 <option value="">Выберите квартиру</option>
-                {myApartments.length > 0 ? (
-                  myApartments.map((apartment) => (
-                    <option key={apartment.id} value={apartment.id}>
-                      {apartment.address} (ID: {apartment.id})
-                    </option>
-                  ))
-                ) : (
-                  <option disabled>У вас нет квартир</option>
-                )}
+                {myApartments.map((apt) => (
+                  <option key={apt.id} value={apt.id}>
+                    {apt.address} (ID: {apt.id})
+                  </option>
+                ))}
               </Form.Select>
             </Form.Group>
-
-            <Button variant="primary" type="submit">
-              Редактировать
-            </Button>
+            <Button variant="primary" type="submit">Редактировать</Button>
           </Form>
         </Modal.Body>
       </Modal>
 
+      {/* EDIT MODAL */}
       <Modal show={showEditModal} onHide={handleCloseEditModal}>
         <Modal.Header closeButton>
           <Modal.Title>Редактировать квартиру</Modal.Title>
@@ -775,101 +589,59 @@ const Profile = () => {
         <Modal.Body>
           {editError && <Alert variant="danger">{editError}</Alert>}
           {statusError && <Alert variant="danger">{statusError}</Alert>}
+
           <Form onSubmit={handleEditSubmit}>
-            <Form.Group className="mb-3" controlId="formAddress">
+            <Form.Group className="mb-3" controlId="editAddress">
               <Form.Label>Адрес *</Form.Label>
-              <Form.Control
-                type="text"
-                name="address"
-                value={editFormData.address}
-                onChange={handleEditInputChange}
-                placeholder="Введите адрес"
-                required
-              />
+              <Form.Control type="text" name="address" value={editFormData.address} onChange={handleEditInputChange} required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formRooms">
-              <Form.Label>Количество комнат *</Form.Label>
-              <Form.Control
-                type="number"
-                name="rooms"
-                value={editFormData.rooms}
-                onChange={handleEditInputChange}
-                placeholder="Введите количество комнат"
-                min="1"
-                required
-              />
+            <Form.Group className="mb-3" controlId="editRooms">
+              <Form.Label>Комнаты *</Form.Label>
+              <Form.Control type="number" name="rooms" value={editFormData.rooms} onChange={handleEditInputChange} min="1" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formArea">
-              <Form.Label>Площадь (м²) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.1"
-                name="area"
-                value={editFormData.area}
-                onChange={handleEditInputChange}
-                placeholder="Введите площадь"
-                min="0"
-                required
-              />
+            <Form.Group className="mb-3" controlId="editArea">
+              <Form.Label>Площадь *</Form.Label>
+              <Form.Control type="number" step="0.1" name="area" value={editFormData.area} onChange={handleEditInputChange} min="0" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formPrice">
-              <Form.Label>Цена (₽) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                name="price"
-                value={editFormData.price}
-                onChange={handleEditInputChange}
-                placeholder="Введите цену"
-                min="1"
-                required
-              />
+            <Form.Group className="mb-3" controlId="editPrice">
+              <Form.Label>Цена *</Form.Label>
+              <Form.Control type="number" step="0.01" name="price" value={editFormData.price} onChange={handleEditInputChange} min="1" required />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formDescription">
-              <Form.Label>Описание</Form.Label>
-              <Form.Control
-                as="textarea"
-                rows={3}
-                name="description"
-                value={editFormData.description}
-                onChange={handleEditInputChange}
-                placeholder="Введите описание (опционально)"
-              />
+            <Form.Group className="mb-3" controlId="editFloor">
+              <Form.Label>Этаж</Form.Label>
+              <Form.Control type="number" name="floor" value={editFormData.floor} onChange={handleEditInputChange} min="0" />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formStatusId">
-              <Form.Label>Статус *</Form.Label>
-              <Form.Select
-                name="statusId"
-                value={editFormData.statusId}
-                onChange={handleEditInputChange}
-                required
-              >
-                <option value="">Выберите статус</option>
-                {statuses.length > 0 ? (
-                  statuses.map((status) => (
-                    <option key={status.id} value={status.id}>
-                      {status.name}
-                    </option>
-                  ))
-                ) : (
-                  <option disabled>Статусы не загружены</option>
-                )}
+            <Form.Group className="mb-3" controlId="editHousingType">
+              <Form.Label>Тип жилья</Form.Label>
+              <Form.Select name="housingType" value={editFormData.housingType} onChange={handleEditInputChange}>
+                {housingTypes.map((t) => (
+                  <option key={t} value={t}>{t.replace("_", " ")}</option>
+                ))}
               </Form.Select>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formPhoto">
-              <Form.Label>Фотография</Form.Label>
-              <Form.Control
-                type="file"
-                name="photo"
-                onChange={handleEditFileChange}
-                accept="image/*"
-              />
+            <Form.Group className="mb-3" controlId="editDesc">
+              <Form.Label>Описание</Form.Label>
+              <Form.Control as="textarea" rows={3} name="description" value={editFormData.description} onChange={handleEditInputChange} />
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="editStatus">
+              <Form.Label>Статус *</Form.Label>
+              <Form.Select name="statusId" value={editFormData.statusId} onChange={handleEditInputChange} required>
+                {statuses.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="editPhoto">
+              <Form.Label>Фото</Form.Label>
+              <Form.Control type="file" onChange={handleEditFileChange} accept="image/*" />
             </Form.Group>
 
             <Button variant="primary" type="submit" disabled={statuses.length === 0}>

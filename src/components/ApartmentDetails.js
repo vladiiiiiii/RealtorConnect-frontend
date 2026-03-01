@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useContext } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Image } from "react-bootstrap";
+import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Container, Row, Col, Button, Alert } from 'react-bootstrap';
 import { AuthContext } from '../context/AuthContext';
 import { useChat } from '../context/ChatContext.js';
@@ -8,7 +9,7 @@ import { toast } from 'react-toastify';
 import axios from 'axios';
 
 // ✅ добавили
-import { addApartmentView } from '../services/api';
+import { addApartmentView, API_BASE_URL } from '../services/api';
 
 const ApartmentDetails = () => {
   const { id } = useParams();
@@ -24,7 +25,7 @@ const ApartmentDetails = () => {
   useEffect(() => {
     const fetchApartment = async () => {
       try {
-        const response = await axios.get(`http://localhost:5000/api/apartments/${id}`);
+        const response = await axios.get(`${API_BASE_URL}/api/apartments/${id}`);
         if (response.data) {
           setApartment(response.data);
         } else {
@@ -43,10 +44,8 @@ const ApartmentDetails = () => {
 
   // ✅ НОВОЕ: записываем просмотр
   useEffect(() => {
-    // Записываем только если вошел клиент
     if (user && user.role === 'Client') {
       addApartmentView(id).catch((err) => {
-        // не мешаем пользователю — просто молча игнорим
         console.log('View history error (ignored):', err?.response?.data || err.message);
       });
     }
@@ -57,7 +56,7 @@ const ApartmentDetails = () => {
       if (user && user.role === 'Client') {
         try {
           const response = await axios.get(
-            `http://localhost:5000/api/Clients/${user.id}/Favorites/${id}/is-favorite`,
+            `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}/is-favorite`,
             {
               headers: {
                 Authorization: `Bearer ${user.token}`,
@@ -90,6 +89,7 @@ const ApartmentDetails = () => {
       });
       return;
     }
+
     if (user.role === 'Client' && user.id === apartment.clientId) {
       toast.info('Вы не можете отправить сообщение самому себе.', {
         position: 'top-right',
@@ -97,9 +97,11 @@ const ApartmentDetails = () => {
       return;
     }
 
-    const receiverId = apartment.realtorId || apartment.clientId;
-    const receiverName = `${apartment.realtor?.firstName || apartment.client?.firstName || 'Неизвестный'} ${apartment.realtor?.lastName || apartment.client?.lastName || ''}`.trim();
-    const receiverType = 'Realtor' || 'Client';
+    const receiverId = apartment.realtorId ? apartment.realtorId : apartment.clientId;
+    const receiverType = apartment.realtorId ? 'Realtor' : 'Client'; // ✅ FIX
+    const receiverName = apartment.realtorId
+      ? `${apartment.realtor?.firstName || 'Неизвестный'} ${apartment.realtor?.lastName || ''}`.trim()
+      : `${apartment.client?.firstName || 'Неизвестный'} ${apartment.client?.lastName || ''}`.trim();
 
     if (!receiverId || !receiverName || !receiverType) {
       toast.error('Некорректные данные для создания чата.', {
@@ -127,21 +129,18 @@ const ApartmentDetails = () => {
 
     try {
       if (isFavorite) {
-        await axios.delete(
-          `http://localhost:5000/api/Clients/${user.id}/Favorites/${id}`,
-          {
-            headers: {
-              Authorization: `Bearer ${user.token}`,
-            },
-          }
-        );
+        await axios.delete(`${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`, {
+          headers: {
+            Authorization: `Bearer ${user.token}`,
+          },
+        });
         setIsFavorite(false);
         toast.success('Квартира удалена из избранного!', {
           position: 'top-right',
         });
       } else {
         await axios.post(
-          `http://localhost:5000/api/Clients/${user.id}/Favorites/${id}`,
+          `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`,
           {},
           {
             headers: {
@@ -178,6 +177,39 @@ const ApartmentDetails = () => {
     );
   }
 
+  // ✅ ссылка на публичный профиль владельца
+  const ownerLink =
+    apartment.realtorId
+      ? `/public/realtor/${apartment.realtorId}`
+      : apartment.clientId
+        ? `/public/client/${apartment.clientId}`
+        : null;
+
+  const ownerName =
+    apartment.realtorId
+      ? `${apartment.realtor?.firstName || 'Неизвестный'} ${apartment.realtor?.lastName || ''}`.trim()
+      : apartment.clientId
+        ? `${apartment.client?.firstName || 'Неизвестный'} ${apartment.client?.lastName || ''}`.trim()
+        : 'Контактное лицо не указано';
+
+  const ownerPhone =
+    apartment.realtorId
+      ? (apartment.realtor?.phone || 'Не указан')
+      : apartment.clientId
+        ? (apartment.client?.phone || 'Не указан')
+        : '—';
+        
+  const ownerPhoto =
+    apartment.realtorId
+      ? apartment.realtor?.photoUrl
+      : apartment.clientId
+        ? apartment.client?.photoUrl
+        : null;
+
+  const ownerAvatarSrc = ownerPhoto
+    ? `${API_BASE_URL}${ownerPhoto}`
+    : "https://via.placeholder.com/64?text=User";
+
   return (
     <Container className="my-5">
       <Button
@@ -194,18 +226,17 @@ const ApartmentDetails = () => {
           <img
             src={
               apartment.photoUrl
-                ? `http://localhost:5000${apartment.photoUrl}`
+                ? `${API_BASE_URL}${apartment.photoUrl}`
                 : 'https://via.placeholder.com/600x400?text=Нет+фото'
             }
             alt={apartment.address}
             className="apartment-image"
           />
         </Col>
+
         <Col md={6} className="d-flex flex-column justify-content-between">
           <div>
-            <h1 className="apartment-title">
-              {apartment.rooms}-комнатная квартира
-            </h1>
+            <h1 className="apartment-title">{apartment.rooms}-комнатная квартира</h1>
             <h2 className="apartment-price">{apartment.price.toLocaleString()} ₽</h2>
             <p className="apartment-address">{apartment.address}</p>
 
@@ -218,24 +249,27 @@ const ApartmentDetails = () => {
                 <span className="spec-label">Этаж:</span>
                 <span>{apartment.floor}</span>
               </div>
+              {/* ✅ ДОБАВЬ ЭТО */}
+              <div className="spec-item">
+                <span className="spec-label">Комнаты:</span>
+                <span>{apartment.rooms}</span>
+              </div>
               <div className="spec-item">
                 <span className="spec-label">Тип жилья:</span>
                 <span>{apartment.housingType}</span>
               </div>
               <div className="spec-item">
                 <span className="spec-label">Статус:</span>
-                <span>{apartment.status?.name || 'Схожие'}</span>
+                <span>{apartment.status?.name || '—'}</span>
               </div>
             </div>
           </div>
 
           <div className="action-buttons">
-            <Button
-              className="contact-button"
-              onClick={handleContact}
-            >
+            <Button className="contact-button" onClick={handleContact}>
               Связаться
             </Button>
+
             {user && user.role === 'Client' && (
               <Button
                 className={`favorite-button ${isFavorite ? 'favorite-active' : ''}`}
@@ -265,23 +299,40 @@ const ApartmentDetails = () => {
       </div>
 
       <div className="realtor-info">
-        <h3 className="section-title">Контактное лицо</h3>
-        {apartment.realtor ? (
-          <p>
-            Имя: {apartment.realtor.firstName} {apartment.realtor.lastName} <br />
-            Телефон: {apartment.realtor.phone || 'Не указан'}
-          </p>
-        ) : null}
-        {apartment.client ? (
-          <p>
-            Имя: {apartment.client.firstName} {apartment.client.lastName} <br />
-            Телефон: {apartment.client.phone || 'Не указан'}
-          </p>
-        ) : null}
-        {!apartment.realtor && !apartment.client && (
-          <p>Контактное лицо не указано.</p>
-        )}
+  <h3 className="section-title">Контактное лицо</h3>
+
+  {ownerLink ? (
+    <div className="contact-avito">
+      <div className="contact-left">
+        <Image
+          src={ownerAvatarSrc}
+          roundedCircle
+          className="contact-avatar"
+          alt={ownerName}
+          onError={(e) => {
+            e.currentTarget.src = "https://via.placeholder.com/64?text=User";
+          }}
+        />
+
+        <div className="contact-meta">
+          <Link to={ownerLink} className="contact-name">
+            {ownerName}
+          </Link>
+
+          <div className="contact-phone">
+            {ownerPhone}
+          </div>
+        </div>
       </div>
+
+      <Button className="contact-avito-btn" onClick={handleContact}>
+        Написать
+      </Button>
+    </div>
+  ) : (
+    <p>Контактное лицо не указано.</p>
+  )}
+</div>
 
       <style jsx>{`
         .realtor-info {
@@ -290,6 +341,97 @@ const ApartmentDetails = () => {
           background-color: #f7fafc;
           border-radius: 12px;
         }
+          .contact-avito {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+}
+
+.contact-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.contact-avatar {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  flex: 0 0 52px;
+  border: 2px solid #e5e7eb;
+}
+
+.contact-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.contact-name {
+  font-weight: 700;
+  color: #111827;
+  text-decoration: none;
+  font-size: 1.02rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+
+.contact-name:hover {
+  text-decoration: underline;
+}
+
+.contact-phone {
+  color: #6b7280;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 420px;
+}
+
+/* кнопка справа, как на Авито */
+.contact-avito-btn {
+  background: #1a73e8;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 16px;
+  font-weight: 700;
+  min-width: 140px;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(26, 115, 232, 0.25);
+}
+
+.contact-avito-btn:hover {
+  background: #155fc0;
+}
+
+/* мобилка: кнопка вниз на всю ширину */
+@media (max-width: 576px) {
+  .contact-avito {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .contact-avito-btn {
+    width: 100%;
+  }
+
+  .contact-name,
+  .contact-phone {
+    max-width: 100%;
+  }
+}
       `}</style>
 
       <style jsx>{`
@@ -403,6 +545,7 @@ const ApartmentDetails = () => {
           padding: 1.5rem;
           border-radius: 12px;
           box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+          margin-top: 2rem;
         }
 
         .section-title {
