@@ -67,15 +67,25 @@ export const addFavorite = (clientId, apartmentId) =>
 export const removeFavorite = (clientId, apartmentId) =>
   API.delete(`/Clients/${clientId}/Favorites/${apartmentId}`);
 
-export const getMyFavorites = (clientId) =>
-  API.get(`/Clients/${clientId}/Favorites`);
+export const getMyFavorites = (clientId) => API.get(`/Clients/${clientId}/Favorites`);
 
 // ---------- View history (Client) ----------
-// ВАЖНО: эти эндпоинты должны существовать на бэке.
-// Если у тебя другие пути — поменяй ТОЛЬКО строки ниже.
 export const addApartmentView = (apartmentId) =>
   API.post(`/apartment-views/${apartmentId}`);
 
-export const getViewedApartmentIds = () =>
-  API.get(`/apartment-views`);
+export const getViewedApartmentIds = () => API.get(`/apartment-views`);
 
+// =========================
+// ✅ Reviews (NEW)
+// =========================
+
+// GET /api/reviews/client/12  OR /api/reviews/realtor/5
+export const getApprovedReviews = (targetType, targetId) =>
+  API.get(`/reviews/${targetType}/${targetId}`);
+
+// GET /api/reviews/client/12/summary
+export const getReviewsSummary = (targetType, targetId) =>
+  API.get(`/reviews/${targetType}/${targetId}/summary`);
+
+// POST /api/reviews
+export const createReview = (payload) => API.post(`/reviews`, payload);
