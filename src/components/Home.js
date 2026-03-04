@@ -267,6 +267,9 @@ const Home = () => {
                 <Nav.Link as={Link} to="/admin/apartments" className="sub-nav-link">
                   Квартиры
                 </Nav.Link>
+                <Nav.Link as={Link} to="/admin/reviews" className="sub-nav-link">
+                  Отзывы
+                </Nav.Link>
                 <Nav.Link as={Button} onClick={handleShowFilterModal} className="sub-nav-link">
                   Фильтры
                 </Nav.Link>

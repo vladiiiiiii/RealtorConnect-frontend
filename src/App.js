@@ -1,32 +1,39 @@
-import React, { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
-import { ChatProvider } from './context/ChatContext.js';
-import Navbar from './components/Navbar';
-import Home from './components/Home';
-import Login from './components/Login';
-import Register from './components/Register';
-import Apartments from './components/Apartments';
-import Profile from './components/Profile';
-import MyApartments from './components/MyApartments';
-import Favorites from './components/Favorites';
-import ApartmentDetails from './components/ApartmentDetails';
-import ChatSidebar from './components/ChatSideBar.js';
-import MyClients from './components/MyClients';
-import AdminLogin from './components/AdminLogin';
-import AdminRealtors from './components/AdminRealtors';
-import AdminGroups from './components/AdminGroups';
-import AdminJoinRequests from './components/AdminJoinRequests';
-import AdminApartments from './components/AdminApartments';
-import RealtorGroups from './components/RealtorGroups';
-import RealtorGroupApartments from './components/RealtorGroupApartments';
+// src/App.js
+import React, { useState } from "react";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { AuthProvider } from "./context/AuthContext";
+import { ChatProvider } from "./context/ChatContext.js";
 
-// ✅ НОВОЕ: публичный профиль
-import PublicProfile from './components/PublicProfile';
+import Navbar from "./components/Navbar";
+import Home from "./components/Home";
+import Login from "./components/Login";
+import Register from "./components/Register";
+import Apartments from "./components/Apartments";
+import Profile from "./components/Profile";
+import MyApartments from "./components/MyApartments";
+import Favorites from "./components/Favorites";
+import ApartmentDetails from "./components/ApartmentDetails";
+import ChatSidebar from "./components/ChatSideBar.js";
+import MyClients from "./components/MyClients";
 
-import './App.css';
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
+import AdminLogin from "./components/AdminLogin";
+import AdminRealtors from "./components/AdminRealtors";
+import AdminGroups from "./components/AdminGroups";
+import AdminJoinRequests from "./components/AdminJoinRequests";
+import AdminApartments from "./components/AdminApartments";
+
+// ✅ NEW: admin reviews
+import AdminReviews from "./components/AdminReviews";
+
+import RealtorGroups from "./components/RealtorGroups";
+import RealtorGroupApartments from "./components/RealtorGroupApartments";
+
+// ✅ public profile
+import PublicProfile from "./components/PublicProfile";
+
+import "./App.css";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const Filters = () => (
   <div>
@@ -34,18 +41,21 @@ const Filters = () => (
     <p>Страница фильтров в разработке...</p>
   </div>
 );
+
 const Settings = () => (
   <div>
     <h1>Настройки</h1>
     <p>Страница настроек в разработке...</p>
   </div>
 );
+
 const AddApartment = () => (
   <div>
     <h1>Добавить квартиру</h1>
     <p>Страница добавления квартиры в разработке...</p>
   </div>
 );
+
 const EditApartment = () => (
   <div>
     <h1>Изменить квартиру</h1>
@@ -82,7 +92,7 @@ function App() {
             {/* PROFILE */}
             <Route path="/profile" element={<Profile />} />
 
-            {/* ✅ NEW: public profile */}
+            {/* Public profile */}
             <Route path="/public/:type/:id" element={<PublicProfile />} />
 
             {/* OTHER */}
@@ -100,6 +110,9 @@ function App() {
             <Route path="/admin/groups" element={<AdminGroups />} />
             <Route path="/admin/join-requests" element={<AdminJoinRequests />} />
             <Route path="/admin/apartments" element={<AdminApartments />} />
+
+            {/* ✅ NEW: Reviews moderation */}
+            <Route path="/admin/reviews" element={<AdminReviews />} />
 
             {/* REALTOR PAGES */}
             <Route path="/realtor/groups" element={<RealtorGroups />} />

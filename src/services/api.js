@@ -8,13 +8,19 @@ const API = axios.create({
   baseURL: `${API_BASE_URL}/api`,
 });
 
-API.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+// ✅ Автоматически подставляем JWT из localStorage
+API.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token");
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
 
-// ---------- Auth ----------
+// --------------------
+// AUTH
+// --------------------
 export const loginUser = (email, password, role) =>
   API.post("/Auth/login", { email, password, role });
 
@@ -27,7 +33,9 @@ export const registerUser = (userData, role) => {
   return API.post(endpoint, userData);
 };
 
-// ---------- Profile ----------
+// --------------------
+// PROFILE (ME)
+// --------------------
 export const getMyProfile = () => API.get("/Profile/me");
 export const updateMyProfile = (payload) => API.put("/Profile/me", payload);
 
@@ -36,13 +44,18 @@ export const uploadMyProfilePhoto = (formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 
-// ---------- Public Profiles ----------
+// --------------------
+// PUBLIC PROFILES
+// --------------------
 export const getPublicRealtorProfile = (id) =>
   API.get(`/PublicProfiles/realtor/${id}`);
+
 export const getPublicClientProfile = (id) =>
   API.get(`/PublicProfiles/client/${id}`);
 
-// ---------- Apartments ----------
+// --------------------
+// APARTMENTS
+// --------------------
 export const getApartments = () => API.get("/Apartments");
 export const getApartmentById = (id) => API.get(`/Apartments/${id}`);
 export const getMyApartments = () => API.get("/Apartments/my-apartments");
@@ -57,7 +70,9 @@ export const uploadApartmentPhoto = (id, formData) =>
     headers: { "Content-Type": "multipart/form-data" },
   });
 
-// ---------- Favorites (Client) ----------
+// --------------------
+// FAVORITES (CLIENT)
+// --------------------
 export const isApartmentFavorite = (clientId, apartmentId) =>
   API.get(`/Clients/${clientId}/Favorites/${apartmentId}/is-favorite`);
 
@@ -67,17 +82,21 @@ export const addFavorite = (clientId, apartmentId) =>
 export const removeFavorite = (clientId, apartmentId) =>
   API.delete(`/Clients/${clientId}/Favorites/${apartmentId}`);
 
-export const getMyFavorites = (clientId) => API.get(`/Clients/${clientId}/Favorites`);
+export const getMyFavorites = (clientId) =>
+  API.get(`/Clients/${clientId}/Favorites`);
 
-// ---------- View history (Client) ----------
+// --------------------
+// VIEW HISTORY (CLIENT)
+// --------------------
 export const addApartmentView = (apartmentId) =>
   API.post(`/apartment-views/${apartmentId}`);
 
 export const getViewedApartmentIds = () => API.get(`/apartment-views`);
 
 // =========================
-// ✅ Reviews (NEW)
+// REVIEWS (PUBLIC + CREATE)
 // =========================
+
 
 // GET /api/reviews/client/12  OR /api/reviews/realtor/5
 export const getApprovedReviews = (targetType, targetId) =>
@@ -89,3 +108,62 @@ export const getReviewsSummary = (targetType, targetId) =>
 
 // POST /api/reviews
 export const createReview = (payload) => API.post(`/reviews`, payload);
+
+// =========================
+// REVIEWS (UPDATE / DELETE) ✅
+// =========================
+
+// PUT /api/reviews/{id}
+export const updateReview = (reviewId, payload) =>
+  API.put(`/reviews/${reviewId}`, payload);
+
+// DELETE /api/reviews/{id}
+export const deleteReview = (reviewId) =>
+  API.delete(`/reviews/${reviewId}`);
+
+// =========================
+// ADMIN (EXISTING ADMIN PANEL)
+// =========================
+
+// groups
+export const adminCreateGroup = (payload) => API.post(`/Admin/groups`, payload);
+export const adminGetGroups = () => API.get(`/Admin/groups`);
+export const adminDeleteGroup = (groupId) => API.delete(`/Admin/groups/${groupId}`);
+
+export const adminAddRealtorToGroup = (groupId, realtorId) =>
+  API.post(`/Admin/groups/${groupId}/realtors/${realtorId}`, {});
+
+export const adminRemoveRealtorFromGroup = (groupId, realtorId) =>
+  API.delete(`/Admin/groups/${groupId}/realtors/${realtorId}`);
+
+export const adminGetRealtorsInGroup = (groupId) =>
+  API.get(`/Admin/groups/${groupId}/realtors`);
+
+// join-requests
+export const adminGetJoinRequests = () => API.get(`/Admin/join-requests`);
+export const adminApproveJoinRequest = (requestId) =>
+  API.post(`/Admin/join-requests/${requestId}/approve`, {});
+export const adminRejectJoinRequest = (requestId) =>
+  API.post(`/Admin/join-requests/${requestId}/reject`, {});
+
+// users
+export const adminGetUsers = () => API.get(`/Admin/users`);
+
+// apartments (admin list)
+export const adminGetAllApartments = () => API.get(`/Admin/apartments`);
+
+// =========================
+// ADMIN REVIEWS MODERATION ✅ (NEW)
+// =========================
+
+// GET /api/admin/reviews?status=pending|approved|rejected
+export const adminGetReviews = (status = "pending") =>
+  API.get(`/admin/reviews`, { params: { status } });
+
+// POST /api/admin/reviews/{id}/approve
+export const adminApproveReview = (reviewId) =>
+  API.post(`/admin/reviews/${reviewId}/approve`, {});
+
+// POST /api/admin/reviews/{id}/reject  body: { rejectReason }
+export const adminRejectReview = (reviewId, rejectReason) =>
+  API.post(`/admin/reviews/${reviewId}/reject`, { rejectReason });

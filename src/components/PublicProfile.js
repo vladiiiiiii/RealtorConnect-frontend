@@ -27,6 +27,8 @@ import {
   addFavorite,
   removeFavorite,
   createReview,
+  updateReview,
+  deleteReview,
 } from "../services/api";
 
 const clampRating = (v) => {
@@ -42,29 +44,36 @@ const normalizeList = (x) => {
   return [];
 };
 
+// "Client"/"Realtor" -> "client"/"realtor"
+const toRouteType = (t) => {
+  const s = String(t || "").toLowerCase();
+  if (s.includes("client")) return "client";
+  if (s.includes("realtor")) return "realtor";
+  return "";
+};
+
+// Под твой роут PublicProfile
+const buildPublicProfileUrl = (authorUserType, authorUserId) => {
+  const rt = toRouteType(authorUserType);
+  const id = Number(authorUserId);
+  if (!rt || !Number.isFinite(id) || id <= 0) return null;
+  return `/public/${rt}/${id}`;
+};
+
 /**
  * ⭐️ Звёзды:
- * - если interactive=true: при наведении подсвечиваются (жёлтые),
- *   при клике выбирается значение (1..5).
+ * - interactive=true: hover + click (1..5)
  */
-const Stars = ({
-  value = 0,
-  size = 16,
-  interactive = false,
-  onSelect,
-  onOpen, // опционально: открыть форму/модалку при клике
-}) => {
+const Stars = ({ value = 0, size = 16, interactive = false, onSelect, onOpen }) => {
   const v = clampRating(value);
   const [hover, setHover] = useState(0);
-
-  // сколько звёзд подсвечиваем
   const active = interactive ? (hover || Math.round(v)) : Math.round(v);
 
   const starStyle = (i) => {
     const isOn = i < active;
     return {
       cursor: interactive ? "pointer" : "default",
-      color: isOn ? "#f59e0b" : "#9ca3af", // жёлтый / серый
+      color: isOn ? "#f59e0b" : "#9ca3af",
       opacity: isOn ? 1 : 0.35,
       transform: "translateY(-1px)",
       transition: "transform 0.12s ease, opacity 0.12s ease",
@@ -73,12 +82,7 @@ const Stars = ({
 
   return (
     <span
-      style={{
-        display: "inline-flex",
-        gap: 4,
-        alignItems: "center",
-        userSelect: "none",
-      }}
+      style={{ display: "inline-flex", gap: 4, alignItems: "center", userSelect: "none" }}
       onMouseLeave={() => interactive && setHover(0)}
       aria-label="rating-stars"
     >
@@ -93,7 +97,7 @@ const Stars = ({
             onClick={() => {
               if (!interactive) return;
               onSelect?.(idx);
-              onOpen?.(); // например: открыть модалку и перейти к форме
+              onOpen?.();
             }}
             title={interactive ? `Поставить ${idx}` : ""}
           />
@@ -120,18 +124,25 @@ const PublicProfile = () => {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
-  // ✅ просмотрено / избранное (текущего клиента)
+  // просмотрено/избранное
   const [favoriteIds, setFavoriteIds] = useState(new Set());
   const [viewedIds, setViewedIds] = useState(new Set());
 
-  // ✅ reviews: форма
+  // create review
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [sendingReview, setSendingReview] = useState(false);
 
-  // ✅ модалка отзывов
+  // modal reviews
   const [showReviewsModal, setShowReviewsModal] = useState(false);
   const commentRef = useRef(null);
+
+  // edit my review
+  const [editingMyReview, setEditingMyReview] = useState(false);
+  const [myEditRating, setMyEditRating] = useState(5);
+  const [myEditComment, setMyEditComment] = useState("");
+  const [savingMyReview, setSavingMyReview] = useState(false);
+  const [deletingMyReview, setDeletingMyReview] = useState(false);
 
   const canLeaveReview = useMemo(() => {
     if (!user) return false;
@@ -141,13 +152,12 @@ const PublicProfile = () => {
   }, [user, profileId]);
 
   const targetTypeForReviewApi = useMemo(() => {
-    // backend ждёт "client" | "realtor"
     if (type === "realtor") return "realtor";
     if (type === "client") return "client";
     return "";
   }, [type]);
 
-  // ✅ запрет перехода в свой публичный профиль
+  // запрет перехода в свой публичный профиль
   useEffect(() => {
     if (!user || !profileId) return;
     if (Number(user.id) === Number(profileId)) {
@@ -177,13 +187,12 @@ const PublicProfile = () => {
     }
   };
 
-  // ✅ загрузка профиля
   useEffect(() => {
     loadProfile();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, profileId]);
 
-  // ✅ viewed
+  // viewed
   useEffect(() => {
     const loadViewed = async () => {
       if (!(user && user.role === "Client")) {
@@ -201,7 +210,7 @@ const PublicProfile = () => {
     loadViewed();
   }, [user, location.pathname]);
 
-  // ✅ favorites
+  // favorites
   useEffect(() => {
     const loadFavs = async () => {
       if (!(user && user.role === "Client")) {
@@ -233,19 +242,27 @@ const PublicProfile = () => {
   const phone = useMemo(() => data?.phone || "—", [data]);
 
   const photoSrc = useMemo(() => {
-    return data?.photoUrl
-      ? `${API_BASE_URL}${data.photoUrl}`
-      : "https://via.placeholder.com/300x400?text=No+Photo";
+    return data?.photoUrl ? `${API_BASE_URL}${data.photoUrl}` : "https://via.placeholder.com/300x400?text=No+Photo";
   }, [data]);
 
-  const apartments = useMemo(() => {
-    return normalizeList(data?.apartments);
-  }, [data]);
+  const apartments = useMemo(() => normalizeList(data?.apartments), [data]);
 
-  // ✅ reviews from PublicProfileDto
+  // reviews from dto
   const reviewsSummary = useMemo(() => data?.reviewsSummary || {}, [data]);
   const reviews = useMemo(() => normalizeList(data?.reviews), [data]);
+
+  // myReview может быть в dto
   const myReview = useMemo(() => data?.myReview || null, [data]);
+
+  // подставить значения в edit state, когда myReview загрузился
+  useEffect(() => {
+    if (!myReview) {
+      setEditingMyReview(false);
+      return;
+    }
+    setMyEditRating(clampRating(myReview.rating || 5) || 5);
+    setMyEditComment(myReview.comment || "");
+  }, [myReview]);
 
   const handleMessage = () => {
     if (!user) {
@@ -304,20 +321,19 @@ const PublicProfile = () => {
   };
 
   const openReviewsModal = () => setShowReviewsModal(true);
-  const closeReviewsModal = () => setShowReviewsModal(false);
+  const closeReviewsModal = () => {
+    setShowReviewsModal(false);
+    setEditingMyReview(false);
+  };
 
-  // открыть модалку + перейти к форме отзыва
   const openModalAndGoToForm = () => {
     setShowReviewsModal(true);
-    // небольшой таймаут, чтобы модалка успела отрендериться и ref появился
     setTimeout(() => {
       commentRef.current?.focus?.();
     }, 250);
   };
 
-  // =========================
-  // ✅ Reviews: create
-  // =========================
+  // CREATE review
   const submitReview = async () => {
     if (!canLeaveReview) {
       toast.error("Только авторизованный Client/Realtor может оставить отзыв.", { position: "top-right" });
@@ -350,12 +366,62 @@ const PublicProfile = () => {
       setReviewRating(5);
 
       await loadProfile();
-      // оставим модалку открытой — пользователь увидит список/сводку
     } catch (e) {
       const msg = e?.response?.data || e?.message || "Ошибка отправки отзыва";
       toast.error(String(msg), { position: "top-right" });
     } finally {
       setSendingReview(false);
+    }
+  };
+
+  // UPDATE my review
+  const saveMyReview = async () => {
+    if (!myReview?.id) return;
+
+    if (myEditRating < 1 || myEditRating > 5) {
+      toast.error("Рейтинг должен быть 1..5", { position: "top-right" });
+      return;
+    }
+    if (myEditComment && myEditComment.length > 2000) {
+      toast.error("Комментарий слишком длинный (макс 2000)", { position: "top-right" });
+      return;
+    }
+
+    setSavingMyReview(true);
+    try {
+      await updateReview(myReview.id, {
+        rating: myEditRating,
+        comment: myEditComment?.trim() || null,
+      });
+
+      toast.success("Отзыв обновлён и отправлен на модерацию ✅", { position: "top-right" });
+      setEditingMyReview(false);
+      await loadProfile();
+    } catch (e) {
+      const msg = e?.response?.data || e?.message || "Ошибка обновления отзыва";
+      toast.error(String(msg), { position: "top-right" });
+    } finally {
+      setSavingMyReview(false);
+    }
+  };
+
+  // DELETE my review
+  const removeMyReview = async () => {
+    if (!myReview?.id) return;
+
+    if (!window.confirm("Удалить ваш отзыв?")) return;
+
+    setDeletingMyReview(true);
+    try {
+      await deleteReview(myReview.id);
+      toast.success("Отзыв удалён ✅", { position: "top-right" });
+      setEditingMyReview(false);
+      await loadProfile();
+    } catch (e) {
+      const msg = e?.response?.data || e?.message || "Ошибка удаления отзыва";
+      toast.error(String(msg), { position: "top-right" });
+    } finally {
+      setDeletingMyReview(false);
     }
   };
 
@@ -428,7 +494,7 @@ const PublicProfile = () => {
             <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ fontSize: "1.8rem", fontWeight: 700, color: "#111827" }}>{fullName}</div>
 
-              {/* ✅ Reviews summary (кликабельные звёзды) */}
+              {/* Reviews summary */}
               <div
                 style={{
                   background: "#ffffff",
@@ -446,13 +512,12 @@ const PublicProfile = () => {
                   <div style={{ color: "#6b7280", fontSize: 14, marginBottom: 6 }}>Отзывы</div>
 
                   <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-                    {/* ⭐️ ВАЖНО: звёзды кликабельные, если можно оставить отзыв и ещё нет myReview */}
                     <Stars
                       value={avg}
                       size={18}
                       interactive={canLeaveReview && !myReview}
                       onSelect={(v) => setReviewRating(v)}
-                      onOpen={openModalAndGoToForm} // откроет модалку и фокус на форму
+                      onOpen={openModalAndGoToForm}
                     />
 
                     <div style={{ fontSize: 16, color: "#111827", fontWeight: 700 }}>{avg.toFixed(2)}</div>
@@ -470,7 +535,7 @@ const PublicProfile = () => {
 
                   {canLeaveReview && !myReview && (
                     <div style={{ marginTop: 6, color: "#6b7280", fontSize: 12 }}>
-                       Кликни, чтобы выбрать рейтинг и перейти к форме отзыва.
+                      Кликни, чтобы выбрать рейтинг и перейти к форме отзыва.
                     </div>
                   )}
                 </div>
@@ -522,15 +587,8 @@ const PublicProfile = () => {
         </Col>
       </Row>
 
-      {/* ✅ MODAL: Reviews */}
-      <Modal
-        show={showReviewsModal}
-        onHide={closeReviewsModal}
-        centered
-        size="lg"
-        backdrop="static"
-        keyboard
-      >
+      {/* MODAL: Reviews */}
+      <Modal show={showReviewsModal} onHide={closeReviewsModal} centered size="lg" backdrop="static" keyboard>
         <Modal.Header closeButton style={{ borderBottom: "1px solid #e5e7eb" }}>
           <Modal.Title style={{ fontWeight: 800 }}>Отзывы — {fullName}</Modal.Title>
         </Modal.Header>
@@ -562,7 +620,7 @@ const PublicProfile = () => {
             </Card.Body>
           </Card>
 
-          {/* My Review */}
+          {/* My Review (view + edit + delete) */}
           {myReview && (
             <Card style={{ borderRadius: 12, border: "1px solid #e5e7eb", marginBottom: 12 }}>
               <Card.Body>
@@ -573,17 +631,85 @@ const PublicProfile = () => {
                   </div>
                 </div>
 
-                <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10 }}>
-                  <Stars value={myReview.rating} size={16} />
-                  <div style={{ fontWeight: 800 }}>{myReview.rating}/5</div>
-                </div>
+                {!editingMyReview ? (
+                  <>
+                    <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10 }}>
+                      <Stars value={myReview.rating} size={16} />
+                      <div style={{ fontWeight: 800 }}>{myReview.rating}/5</div>
+                    </div>
 
-                {myReview.comment && <div style={{ marginTop: 10, color: "#111827" }}>{myReview.comment}</div>}
+                    {myReview.comment && <div style={{ marginTop: 10, color: "#111827" }}>{myReview.comment}</div>}
+
+                    <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <Button
+                        variant="outline-primary"
+                        onClick={() => setEditingMyReview(true)}
+                        style={{ borderRadius: 10, fontWeight: 700 }}
+                      >
+                        Редактировать
+                      </Button>
+
+                      <Button
+                        variant="outline-danger"
+                        onClick={removeMyReview}
+                        disabled={deletingMyReview}
+                        style={{ borderRadius: 10, fontWeight: 700 }}
+                      >
+                        {deletingMyReview ? "Удаление..." : "Удалить"}
+                      </Button>
+
+                      <div style={{ color: "#6b7280", fontSize: 12, alignSelf: "center" }}>
+                        После изменения отзыв снова отправится на модерацию.
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div style={{ marginTop: 10, color: "#6b7280", fontSize: 13 }}>Рейтинг (кликни по звёздам)</div>
+                    <Stars value={myEditRating} size={22} interactive onSelect={(v) => setMyEditRating(v)} />
+                    <div style={{ marginTop: 6, fontWeight: 800 }}>{myEditRating}/5</div>
+
+                    <Form.Label style={{ marginTop: 10 }}>Комментарий</Form.Label>
+                    <Form.Control
+                      as="textarea"
+                      rows={2}
+                      maxLength={2000}
+                      value={myEditComment}
+                      onChange={(e) => setMyEditComment(e.target.value)}
+                      placeholder="Комментарий (необязательно)"
+                    />
+                    <div style={{ color: "#6b7280", fontSize: 12, marginTop: 4 }}>
+                      {(myEditComment || "").length}/2000
+                    </div>
+
+                    <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+                      <Button
+                        onClick={saveMyReview}
+                        disabled={savingMyReview}
+                        style={{ background: "#111827", border: "none", borderRadius: 10, fontWeight: 700 }}
+                      >
+                        {savingMyReview ? "Сохранение..." : "Сохранить"}
+                      </Button>
+
+                      <Button
+                        variant="outline-secondary"
+                        onClick={() => {
+                          setEditingMyReview(false);
+                          setMyEditRating(clampRating(myReview.rating || 5) || 5);
+                          setMyEditComment(myReview.comment || "");
+                        }}
+                        style={{ borderRadius: 10, fontWeight: 700 }}
+                      >
+                        Отмена
+                      </Button>
+                    </div>
+                  </>
+                )}
               </Card.Body>
             </Card>
           )}
 
-          {/* Form */}
+          {/* Form: create review */}
           {canLeaveReview && !myReview && (
             <Card style={{ borderRadius: 12, border: "1px solid #e5e7eb", marginBottom: 12 }}>
               <Card.Body>
@@ -595,17 +721,8 @@ const PublicProfile = () => {
                       Рейтинг (кликни по звёздам)
                     </div>
 
-                    {/* ⭐️ кликабельные звёзды формы */}
-                    <Stars
-                      value={reviewRating}
-                      size={22}
-                      interactive={true}
-                      onSelect={(v) => setReviewRating(v)}
-                    />
-
-                    <div style={{ marginTop: 6, fontWeight: 700, color: "#111827" }}>
-                      Выбрано: {reviewRating}/5
-                    </div>
+                    <Stars value={reviewRating} size={22} interactive onSelect={(v) => setReviewRating(v)} />
+                    <div style={{ marginTop: 6, fontWeight: 700, color: "#111827" }}>Выбрано: {reviewRating}/5</div>
                   </Col>
 
                   <Col md={12}>
@@ -629,13 +746,7 @@ const PublicProfile = () => {
                   <Button
                     disabled={sendingReview}
                     onClick={submitReview}
-                    style={{
-                      background: "#111827",
-                      border: "none",
-                      padding: "10px 16px",
-                      borderRadius: 10,
-                      fontWeight: 700,
-                    }}
+                    style={{ background: "#111827", border: "none", padding: "10px 16px", borderRadius: 10, fontWeight: 700 }}
                   >
                     {sendingReview ? "Отправка..." : "Отправить (на модерацию)"}
                   </Button>
@@ -663,38 +774,66 @@ const PublicProfile = () => {
             {reviews.length > 0 ? (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {reviews.map((rv) => {
-                  const authorName = rv?.authorDisplayName || "Пользователь";
-                  const authorPhoto = rv?.authorPhotoUrl
-                    ? `${API_BASE_URL}${rv.authorPhotoUrl}`
-                    : "https://via.placeholder.com/48?text=U";
+                  // поддержим и старые/разные названия полей
+                  const authorName = rv?.authorName || rv?.authorDisplayName || "Пользователь";
+                  const authorPhotoRel = rv?.authorPhotoUrl || rv?.authorPhotoURL || rv?.authorPhoto || null;
+                  const authorPhoto = authorPhotoRel ? `${API_BASE_URL}${authorPhotoRel}` : "https://via.placeholder.com/48?text=U";
+
+                  const authorProfileUrl = buildPublicProfileUrl(rv?.authorUserType, rv?.authorUserId);
 
                   return (
                     <Card key={rv.id} style={{ borderRadius: 12, border: "1px solid #e5e7eb" }}>
                       <Card.Body>
                         <div style={{ display: "flex", gap: 12 }}>
-                          <img
-                            src={authorPhoto}
-                            alt={authorName}
-                            style={{
-                              width: 48,
-                              height: 48,
-                              borderRadius: 999,
-                              objectFit: "cover",
-                              border: "1px solid #e5e7eb",
-                              background: "#fff",
-                            }}
-                          />
+                          {authorProfileUrl ? (
+                            <Link to={authorProfileUrl} style={{ textDecoration: "none" }}>
+                              <img
+                                src={authorPhoto}
+                                alt={authorName}
+                                style={{
+                                  width: 48,
+                                  height: 48,
+                                  borderRadius: 999,
+                                  objectFit: "cover",
+                                  border: "1px solid #e5e7eb",
+                                  background: "#fff",
+                                }}
+                              />
+                            </Link>
+                          ) : (
+                            <img
+                              src={authorPhoto}
+                              alt={authorName}
+                              style={{
+                                width: 48,
+                                height: 48,
+                                borderRadius: 999,
+                                objectFit: "cover",
+                                border: "1px solid #e5e7eb",
+                                background: "#fff",
+                              }}
+                            />
+                          )}
 
                           <div style={{ flex: 1 }}>
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                gap: 12,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              <div style={{ fontWeight: 800 }}>{authorName}</div>
+                            <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                              {authorProfileUrl ? (
+                                <Link
+                                  to={authorProfileUrl}
+                                  style={{ fontWeight: 800, color: "#111827", textDecoration: "none" }}
+                                  onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
+                                  onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
+                                  onClick={() => {
+                                                        setShowReviewsModal(false);
+                                                        setEditingMyReview(false);
+                                                    }}
+                                >
+                                  {authorName}
+                                </Link>
+                              ) : (
+                                <div style={{ fontWeight: 800 }}>{authorName}</div>
+                              )}
+
                               <div style={{ color: "#6b7280", fontSize: 13 }}>
                                 {rv.createdAtUtc ? new Date(rv.createdAtUtc).toLocaleString() : ""}
                               </div>
@@ -745,11 +884,7 @@ const PublicProfile = () => {
                       <div className="image-wrapper">
                         <Card.Img
                           variant="top"
-                          src={
-                            apt.photoUrl
-                              ? `${API_BASE_URL}${apt.photoUrl}`
-                              : "https://via.placeholder.com/300x200"
-                          }
+                          src={apt.photoUrl ? `${API_BASE_URL}${apt.photoUrl}` : "https://via.placeholder.com/300x200"}
                           style={{ height: 200, objectFit: "cover" }}
                           className={viewed ? "viewed-img" : ""}
                         />
@@ -765,7 +900,6 @@ const PublicProfile = () => {
                           <strong>{Number(apt.price || 0).toLocaleString()} ₽</strong>
                         </Card.Text>
 
-                        {/* сердце снизу */}
                         {(!user || user.role === "Client") && (
                           <div className="d-flex justify-content-end">
                             <Button
