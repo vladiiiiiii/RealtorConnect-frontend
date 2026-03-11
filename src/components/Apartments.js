@@ -1,5 +1,4 @@
-﻿// src/components/Apartments.js
-import React, { useContext, useEffect, useMemo, useState } from "react";
+﻿import React, { useContext, useEffect, useState } from "react";
 import { Container, Row, Col, Card, Button, Alert } from "react-bootstrap";
 import { AuthContext } from "../context/AuthContext";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
@@ -30,7 +29,29 @@ const Apartments = ({ refresh, filteredApartments }) => {
 
   const [showLoginModal, setShowLoginModal] = useState(false);
 
-  // ---------- Load apartments ----------
+  const isOwnApartment = (apartment) => {
+    if (!user || !apartment) return false;
+
+    const userId = Number(user.id);
+
+    return (
+      (apartment.realtorId !== null &&
+        apartment.realtorId !== undefined &&
+        Number(apartment.realtorId) === userId) ||
+      (apartment.clientId !== null &&
+        apartment.clientId !== undefined &&
+        Number(apartment.clientId) === userId)
+    );
+  };
+
+  const isViewed = (apartment) => {
+    if (!apartment) return false;
+    if (isOwnApartment(apartment)) return false;
+    return viewedIds.has(Number(apartment.id));
+  };
+
+  const isFavorite = (id) => favoriteIds.has(Number(id));
+
   useEffect(() => {
     const fetchApartments = async () => {
       setLoading(true);
@@ -46,9 +67,10 @@ const Apartments = ({ refresh, filteredApartments }) => {
           fetched = res.data?.$values || res.data;
         }
 
-        if (!Array.isArray(fetched)) throw new Error("Unexpected apartments format");
+        if (!Array.isArray(fetched)) {
+          throw new Error("Unexpected apartments format");
+        }
 
-        // только публичные + есть владелец
         const available = fetched.filter(
           (a) => a.statusId === 1 && (a.realtorId !== null || a.clientId !== null)
         );
@@ -65,7 +87,6 @@ const Apartments = ({ refresh, filteredApartments }) => {
     fetchApartments();
   }, [refresh, filteredApartments]);
 
-  // ---------- Viewed history ----------
   useEffect(() => {
     const loadViewed = async () => {
       if (!(user && user.role === "Client")) {
@@ -76,17 +97,18 @@ const Apartments = ({ refresh, filteredApartments }) => {
       try {
         const res = await getViewedApartmentIds();
         const ids = res.data?.$values || res.data;
-        setViewedIds(new Set(Array.isArray(ids) ? ids.map(Number) : []));
-      } catch {
+        setViewedIds(
+          new Set(Array.isArray(ids) ? ids.map((id) => Number(id)) : [])
+        );
+      } catch (e) {
+        console.error("Error loading viewed ids:", e);
         setViewedIds(new Set());
       }
     };
 
-    // ✅ важно: обновляем при смене пути (вернулся из деталей -> стало серым)
     loadViewed();
   }, [user, location.pathname]);
 
-  // ---------- Favorites (одним запросом) ----------
   useEffect(() => {
     const loadFavorites = async () => {
       if (!(user && user.role === "Client")) {
@@ -98,14 +120,14 @@ const Apartments = ({ refresh, filteredApartments }) => {
         const res = await getMyFavorites(user.id);
         const list = res.data?.$values || res.data || [];
 
-        // у тебя: favoritesData.map(fav => fav.apartment)
         const ids = list
           .map((fav) => fav?.apartment?.id)
           .filter((x) => Number.isFinite(Number(x)))
-          .map(Number);
+          .map((x) => Number(x));
 
         setFavoriteIds(new Set(ids));
-      } catch {
+      } catch (e) {
+        console.error("Error loading favorites:", e);
         setFavoriteIds(new Set());
       }
     };
@@ -113,18 +135,26 @@ const Apartments = ({ refresh, filteredApartments }) => {
     loadFavorites();
   }, [user, location.pathname]);
 
-  const isViewed = (id) => viewedIds.has(Number(id));
-  const isFavorite = (id) => favoriteIds.has(Number(id));
-
-  const toggleFavorite = async (apartmentId) => {
+  const toggleFavorite = async (apartment) => {
     if (!user || user.role !== "Client") {
       setShowLoginModal(true);
-      toast.error("Пожалуйста, войдите как клиент, чтобы добавить квартиру в избранное.", {
+      toast.error(
+        "Пожалуйста, войдите как клиент, чтобы добавить квартиру в избранное.",
+        { position: "top-right" }
+      );
+      return;
+    }
+
+    if (!apartment) return;
+
+    if (isOwnApartment(apartment)) {
+      toast.error("Нельзя добавить свою квартиру в избранное", {
         position: "top-right",
       });
       return;
     }
 
+    const apartmentId = apartment.id;
     const idNum = Number(apartmentId);
     const favNow = favoriteIds.has(idNum);
 
@@ -136,15 +166,34 @@ const Apartments = ({ refresh, filteredApartments }) => {
           next.delete(idNum);
           return next;
         });
-        toast.success("Квартира удалена из избранного!", { position: "top-right" });
+        toast.success("Квартира удалена из избранного!", {
+          position: "top-right",
+        });
       } else {
         await addFavorite(user.id, apartmentId);
         setFavoriteIds((prev) => new Set(prev).add(idNum));
-        toast.success("Квартира добавлена в избранное!", { position: "top-right" });
+        toast.success("Квартира добавлена в избранное!", {
+          position: "top-right",
+        });
       }
     } catch (e) {
       console.error("Favorite toggle error:", e);
-      toast.error("Ошибка при изменении статуса избранного", { position: "top-right" });
+
+      const serverMessage =
+        e?.response?.data?.message ||
+        e?.response?.data?.Message ||
+        "";
+
+      if (
+        typeof serverMessage === "string" &&
+        serverMessage.toLowerCase().includes("нельзя")
+      ) {
+        toast.error(serverMessage, { position: "top-right" });
+      } else {
+        toast.error("Ошибка при изменении статуса избранного", {
+          position: "top-right",
+        });
+      }
     }
   };
 
@@ -163,60 +212,94 @@ const Apartments = ({ refresh, filteredApartments }) => {
       <Row>
         {apartments.length > 0 ? (
           apartments.map((apartment) => {
-            const viewed = isViewed(apartment.id);
+            const viewed = isViewed(apartment);
             const fav = isFavorite(apartment.id);
 
             return (
-              <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
-                <Link to={`/apartments/${apartment.id}`} style={{ textDecoration: "none" }}>
-                  <Card className={`apartments-card ${viewed ? "viewed" : ""}`} style={{ height: "100%" }}>
-<div className="image-wrapper">
-  <Card.Img
-    variant="top"
-    src={
-      apartment.photoUrl
-        ? `${API_BASE_URL}${apartment.photoUrl}`
-        : "https://via.placeholder.com/300x200"
-    }
-    alt={apartment.address}
-    style={{ height: 200, objectFit: "cover" }}
-    className={viewed ? "viewed-img" : ""}
-  />
+              <Col
+                key={apartment.id}
+                xs={12}
+                sm={6}
+                md={4}
+                lg={3}
+                className="mb-4"
+              >
+                <Link
+                  to={`/apartments/${apartment.id}`}
+                  style={{ textDecoration: "none" }}
+                >
+                  <Card
+                    className={`apartments-card ${viewed ? "viewed" : ""}`}
+                    style={{ height: "100%" }}
+                  >
+                    <div className="image-wrapper">
+                      <Card.Img
+                        variant="top"
+                        src={
+                          apartment.photoUrl
+                            ? `${API_BASE_URL}${apartment.photoUrl}`
+                            : "https://via.placeholder.com/300x200?text=Нет+фото"
+                        }
+                        alt={apartment.address}
+                        style={{ height: 220, objectFit: "cover" }}
+                        className={viewed ? "viewed-img" : ""}
+                      />
 
-  {viewed && <div className="viewed-badge">Просмотрено</div>}
-</div>
+                      {viewed && (
+                        <div className="viewed-badge">Просмотрено</div>
+                      )}
+                    </div>
 
                     <Card.Body className="d-flex flex-column">
-                      <Card.Text className="flex-grow-1">
-                        <strong>
-                          {apartment.rooms} {apartment.rooms > 1 ? "комнатная" : "комнатная"} квартира
-                        </strong>
+                      <Card.Title
+                        style={{
+                          fontSize: "1rem",
+                          color: "#111827",
+                          fontWeight: 600,
+                        }}
+                      >
+                        {apartment.rooms}-комн. квартира
+                      </Card.Title>
+
+                      <Card.Text
+                        className="flex-grow-1"
+                        style={{ color: "#374151", fontSize: "0.95rem" }}
+                      >
+                        <strong>Адрес:</strong> {apartment.address}
                         <br />
-                        Комнаты: {apartment.rooms}
+                        <strong>Площадь:</strong> {apartment.area} м²
                         <br />
-                        Площадь: {apartment.area} м²
+                        <strong>Этаж:</strong> {apartment.floor}
                         <br />
-                        Цена: {Number(apartment.price).toLocaleString()} ₽
-                        <br />
-                        Адрес: {apartment.address}
+                        <strong>Цена:</strong>{" "}
+                        {Number(apartment.price || 0).toLocaleString()} ₽
                       </Card.Text>
 
-                      {/* ✅ Сердечко внизу карточки */}
                       {(!user || user.role === "Client") && (
                         <div className="d-flex justify-content-end">
                           <Button
                             variant="link"
                             onClick={(e) => {
                               e.preventDefault();
-                              toggleFavorite(apartment.id);
+                              toggleFavorite(apartment);
                             }}
                             className="p-0 favorite-button"
-                            title={fav ? "Удалить из избранного" : "Добавить в избранное"}
+                            title={
+                              fav
+                                ? "Удалить из избранного"
+                                : "Добавить в избранное"
+                            }
                           >
                             {fav ? (
-                              <FaHeart size={24} className="favorite-icon favorite-icon-filled" />
+                              <FaHeart
+                                size={24}
+                                className="favorite-icon favorite-icon-filled"
+                              />
                             ) : (
-                              <FaRegHeart size={24} className="favorite-icon favorite-icon-empty" />
+                              <FaRegHeart
+                                size={24}
+                                className="favorite-icon favorite-icon-empty"
+                              />
                             )}
                           </Button>
                         </div>
@@ -236,42 +319,62 @@ const Apartments = ({ refresh, filteredApartments }) => {
         .apartments-card {
           overflow: hidden;
           border-radius: 12px;
-          transition: transform 0.2s ease, box-shadow 0.2s ease;
+          transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+          border: 1px solid #e5e7eb;
         }
+
         .apartments-card:hover {
-          transform: translateY(-3px);
-          box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+          transform: translateY(-4px);
+          box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
         }
-          .image-wrapper {
-  position: relative;
-}
 
-.viewed-badge {
-  position: absolute;
-  left: 10px;
-  top: 10px;
-  background: rgba(17, 24, 39, 0.65);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 999px;
-  backdrop-filter: blur(2px);
-  pointer-events: none;
-}
-
-        /* ✅ просмотренные */
         .apartments-card.viewed {
-          opacity: 0.72;
+          opacity: 0.82;
         }
+
+        .image-wrapper {
+          position: relative;
+          overflow: hidden;
+        }
+
+        .card-img-top {
+          transition: transform 0.25s ease;
+        }
+
+        .apartments-card:hover .card-img-top {
+          transform: scale(1.03);
+        }
+
         .viewed-img {
           filter: grayscale(35%);
+          transition: filter 0.2s ease, transform 0.25s ease;
+        }
+
+        .apartments-card:hover .viewed-img {
+          filter: grayscale(15%);
+          transform: scale(1.03);
+        }
+
+        .viewed-badge {
+          position: absolute;
+          left: 10px;
+          top: 10px;
+          background: rgba(17, 24, 39, 0.68);
+          color: #fff;
+          font-size: 12px;
+          font-weight: 600;
+          padding: 6px 10px;
+          border-radius: 999px;
+          backdrop-filter: blur(2px);
+          pointer-events: none;
+          z-index: 2;
         }
 
         .favorite-button {
           transition: transform 0.15s ease;
           text-decoration: none !important;
         }
+
         .favorite-button:hover {
           transform: scale(1.12);
         }
@@ -281,6 +384,7 @@ const Apartments = ({ refresh, filteredApartments }) => {
           stroke: #bdc3c7 !important;
           stroke-width: 30 !important;
         }
+
         .favorite-icon-filled {
           fill: #e74c3c !important;
         }

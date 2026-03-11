@@ -1,4 +1,3 @@
-// src/pages/Profile.jsx
 import React, { useState, useEffect, useContext, useCallback, useMemo } from "react";
 import {
   Container,
@@ -12,9 +11,10 @@ import {
   Alert,
   Card,
   Badge,
+  InputGroup,
 } from "react-bootstrap";
 import { Link } from "react-router-dom";
-import { FaStar } from "react-icons/fa";
+import { FaStar, FaEye, FaEyeSlash } from "react-icons/fa";
 import { toast } from "react-toastify";
 
 import { AuthContext } from "../context/AuthContext";
@@ -23,12 +23,12 @@ import {
   getMyProfile,
   updateMyProfile,
   uploadMyProfilePhoto,
+  changeMyPassword,
   getStatuses,
   getMyApartments,
   addApartment,
   uploadApartmentPhoto,
   updateApartment,
-  // ✅ reviews
   getApprovedReviews,
   getReviewsSummary,
 } from "../services/api";
@@ -117,13 +117,14 @@ const Profile = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  // ✅ Reviews about me (approved)
   const [myReviewsLoading, setMyReviewsLoading] = useState(false);
   const [myReviewsError, setMyReviewsError] = useState("");
   const [myReviews, setMyReviews] = useState([]);
-  const [myReviewsSummary, setMyReviewsSummary] = useState({ averageRating: 0, reviewsCount: 0 });
+  const [myReviewsSummary, setMyReviewsSummary] = useState({
+    averageRating: 0,
+    reviewsCount: 0,
+  });
 
-  // Settings modal
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
     firstName: "",
@@ -134,13 +135,26 @@ const Profile = () => {
   const [settingsError, setSettingsError] = useState("");
   const [formErrors, setFormErrors] = useState({});
 
-  // Add apartment modal
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordSuccess, setPasswordSuccess] = useState("");
+  const [passwordLoading, setPasswordLoading] = useState(false);
+  const [passwordFormData, setPasswordFormData] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmNewPassword: "",
+  });
+  const [passwordFormErrors, setPasswordFormErrors] = useState({});
+
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [addFormData, setAddFormData] = useState({ ...emptyAptForm });
   const [addPhoto, setAddPhoto] = useState(null);
   const [addError, setAddError] = useState("");
 
-  // Select/edit modals
   const [showSelectEditModal, setShowSelectEditModal] = useState(false);
   const [selectedApartmentId, setSelectedApartmentId] = useState("");
   const [selectError, setSelectError] = useState("");
@@ -150,10 +164,12 @@ const Profile = () => {
   const [editPhoto, setEditPhoto] = useState(null);
   const [editError, setEditError] = useState("");
 
-  // statuses error
   const [statusError, setStatusError] = useState("");
 
-  const housingTypes = useMemo(() => ["Новостройка", "Вторичное", "Нежилое_помещение"], []);
+  const housingTypes = useMemo(
+    () => ["Новостройка", "Вторичное", "Нежилое_помещение"],
+    []
+  );
 
   const canManageApartments = useMemo(() => {
     const role = profileData?.role || user?.role || "";
@@ -177,6 +193,16 @@ const Profile = () => {
     const id = Number(profileData?.id || user?.id);
     return Number.isFinite(id) ? id : 0;
   }, [profileData, user]);
+
+  const passwordsMatch =
+    passwordFormData.newPassword &&
+    passwordFormData.confirmNewPassword &&
+    passwordFormData.newPassword === passwordFormData.confirmNewPassword;
+
+  const passwordsDoNotMatch =
+    passwordFormData.newPassword &&
+    passwordFormData.confirmNewPassword &&
+    passwordFormData.newPassword !== passwordFormData.confirmNewPassword;
 
   const fetchProfileData = useCallback(async () => {
     if (!user) {
@@ -208,6 +234,7 @@ const Profile = () => {
     try {
       const res = await getStatuses();
       const data = normalizeList(res.data);
+
       if (Array.isArray(data) && data.length > 0) {
         setStatuses(data);
         setStatusError("");
@@ -234,7 +261,6 @@ const Profile = () => {
     }
   }, []);
 
-  // ✅ fetch approved reviews about me
   const fetchMyApprovedReviews = useCallback(async () => {
     if (!myTargetType || !myTargetId) return;
 
@@ -265,22 +291,20 @@ const Profile = () => {
     fetchMyApts();
   }, [fetchProfileData, fetchStatuses, fetchMyApts]);
 
-  // когда профиль загрузился → подтянуть отзывы обо мне
   useEffect(() => {
     if (!profileData) return;
     fetchMyApprovedReviews();
   }, [profileData, fetchMyApprovedReviews]);
 
-  // =========================
-  // Settings handlers
-  // =========================
   const handleSettingsInputChange = (e) => {
     const { name, value } = e.target;
     setSettingsFormData((prev) => ({ ...prev, [name]: value }));
     setFormErrors((prev) => ({ ...prev, [name]: "" }));
   };
 
-  const handleSettingsPhotoChange = (e) => setSettingsPhoto(e.target.files?.[0] || null);
+  const handleSettingsPhotoChange = (e) => {
+    setSettingsPhoto(e.target.files?.[0] || null);
+  };
 
   const closeSettingsModal = () => {
     setShowSettingsModal(false);
@@ -325,7 +349,12 @@ const Profile = () => {
 
       setUser((prev) =>
         prev
-          ? { ...prev, firstName: payload.firstName, lastName: payload.lastName, phone: payload.phone }
+          ? {
+              ...prev,
+              firstName: payload.firstName,
+              lastName: payload.lastName,
+              phone: payload.phone,
+            }
           : prev
       );
 
@@ -334,20 +363,153 @@ const Profile = () => {
       toast.success("Профиль обновлён ✅", { position: "top-right" });
     } catch (err) {
       console.error("Error updating profile:", err);
-      setSettingsError(err.response?.data?.message || err.message || "Ошибка при обновлении профиля");
+      setSettingsError(
+        err.response?.data?.message || err.message || "Ошибка при обновлении профиля"
+      );
       toast.error("Не удалось обновить профиль", { position: "top-right" });
     }
   };
 
-  // =========================
-  // Add apartment handlers
-  // =========================
+  const openPasswordModal = () => {
+    setPasswordFormData({
+      currentPassword: "",
+      newPassword: "",
+      confirmNewPassword: "",
+    });
+    setPasswordError("");
+    setPasswordSuccess("");
+    setPasswordFormErrors({});
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
+    setShowPasswordModal(true);
+  };
+
+  const closePasswordModal = () => {
+    setShowPasswordModal(false);
+    setPasswordFormData({
+      currentPassword: "",
+      newPassword: "",
+      confirmNewPassword: "",
+    });
+    setPasswordError("");
+    setPasswordSuccess("");
+    setPasswordFormErrors({});
+    setPasswordLoading(false);
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmNewPassword(false);
+  };
+
+  const handlePasswordInputChange = (e) => {
+    const { name, value } = e.target;
+
+    setPasswordFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+
+    setPasswordFormErrors((prev) => ({
+      ...prev,
+      [name]: "",
+    }));
+
+    setPasswordError("");
+    setPasswordSuccess("");
+  };
+
+  const validatePasswordForm = () => {
+    const errors = {};
+    const { currentPassword, newPassword, confirmNewPassword } = passwordFormData;
+
+    if (!currentPassword.trim()) {
+      errors.currentPassword = "Введите текущий пароль";
+    }
+
+    if (!newPassword.trim()) {
+      errors.newPassword = "Введите новый пароль";
+    } else if (newPassword.length < 6) {
+      errors.newPassword = "Новый пароль должен содержать минимум 6 символов";
+    }
+
+    if (!confirmNewPassword.trim()) {
+      errors.confirmNewPassword = "Повторите новый пароль";
+    } else if (newPassword !== confirmNewPassword) {
+      errors.confirmNewPassword = "Пароли не совпадают";
+    }
+
+    if (currentPassword.trim() && newPassword.trim() && currentPassword === newPassword) {
+      errors.newPassword = "Новый пароль должен отличаться от текущего";
+    }
+
+    return errors;
+  };
+
+  const handleChangePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess("");
+
+    const errors = validatePasswordForm();
+    if (Object.keys(errors).length > 0) {
+      setPasswordFormErrors(errors);
+      return;
+    }
+
+    try {
+      setPasswordLoading(true);
+
+      await changeMyPassword({
+        currentPassword: passwordFormData.currentPassword,
+        newPassword: passwordFormData.newPassword,
+        confirmNewPassword: passwordFormData.confirmNewPassword,
+      });
+
+      setPasswordSuccess("Пароль успешно изменён");
+      setPasswordFormErrors({});
+      toast.success("Пароль успешно изменён ✅", { position: "top-right" });
+
+      setTimeout(() => {
+        closePasswordModal();
+      }, 1000);
+    } catch (err) {
+      console.error("Error changing password:", err);
+
+      const message =
+        typeof err?.response?.data === "string"
+          ? err.response.data
+          : err?.response?.data?.message || "Ошибка при смене пароля";
+
+      if (
+        message.toLowerCase().includes("current password is incorrect") ||
+        message.toLowerCase().includes("current password") ||
+        message.toLowerCase().includes("incorrect")
+      ) {
+        setPasswordFormErrors((prev) => ({
+          ...prev,
+          currentPassword: "Введён неверный старый пароль",
+        }));
+      }
+
+      const finalMessage = message.toLowerCase().includes("current password")
+        ? "Введён неверный старый пароль"
+        : message;
+
+      setPasswordError(finalMessage);
+      toast.error(finalMessage, { position: "top-right" });
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
   const handleAddInputChange = (e) => {
     const { name, value } = e.target;
     setAddFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleAddFileChange = (e) => setAddPhoto(e.target.files?.[0] || null);
+  const handleAddFileChange = (e) => {
+    setAddPhoto(e.target.files?.[0] || null);
+  };
 
   const closeAddModal = () => {
     setShowAddModal(false);
@@ -396,10 +558,9 @@ const Profile = () => {
     }
   };
 
-  // =========================
-  // Select/Edit apartment handlers
-  // =========================
-  const handleSelectApartmentChange = (e) => setSelectedApartmentId(e.target.value);
+  const handleSelectApartmentChange = (e) => {
+    setSelectedApartmentId(e.target.value);
+  };
 
   const closeSelectEditModal = () => {
     setShowSelectEditModal(false);
@@ -444,7 +605,9 @@ const Profile = () => {
     setEditFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleEditFileChange = (e) => setEditPhoto(e.target.files?.[0] || null);
+  const handleEditFileChange = (e) => {
+    setEditPhoto(e.target.files?.[0] || null);
+  };
 
   const closeEditModal = () => {
     setShowEditModal(false);
@@ -498,14 +661,13 @@ const Profile = () => {
       toast.success("Квартира обновлена ✅", { position: "top-right" });
     } catch (err) {
       console.error("Error editing apartment:", err);
-      setEditError(err.response?.data?.message || err.message || "Ошибка при редактировании квартиры");
+      setEditError(
+        err.response?.data?.message || err.message || "Ошибка при редактировании квартиры"
+      );
       toast.error("Не удалось обновить квартиру", { position: "top-right" });
     }
   };
 
-  // =========================
-  // Render
-  // =========================
   if (loading) {
     return (
       <Container className="my-5">
@@ -537,7 +699,11 @@ const Profile = () => {
     <div>
       <Container className="my-4">
         <Nav className="sub-nav" style={{ gap: 10, flexWrap: "wrap" }}>
-          <Nav.Link as={Button} onClick={() => setShowSettingsModal(true)} className="sub-nav-link">
+          <Nav.Link
+            as={Button}
+            onClick={() => setShowSettingsModal(true)}
+            className="sub-nav-link"
+          >
             Настройки
           </Nav.Link>
 
@@ -547,7 +713,11 @@ const Profile = () => {
 
           {canManageApartments && (
             <>
-              <Nav.Link as={Button} onClick={() => setShowAddModal(true)} className="sub-nav-link">
+              <Nav.Link
+                as={Button}
+                onClick={() => setShowAddModal(true)}
+                className="sub-nav-link"
+              >
                 Добавить квартиру
               </Nav.Link>
 
@@ -609,16 +779,27 @@ const Profile = () => {
           </Col>
         </Row>
 
-        {/* ✅ ОТЗЫВЫ ОБО МНЕ (APPROVED) */}
         <div style={{ marginTop: 18 }}>
           <Card style={{ borderRadius: 14, border: "1px solid #e5e7eb" }}>
             <Card.Body style={{ padding: 18 }}>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
                 <div>
-                  <div style={{ fontWeight: 900, fontSize: 18, color: "#111827" }}>Отзывы обо мне</div>
-                  <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <div style={{ fontWeight: 900, fontSize: 18, color: "#111827" }}>
+                    Отзывы обо мне
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 8,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 10,
+                      flexWrap: "wrap",
+                    }}
+                  >
                     <Stars value={avg} size={18} />
-                    <div style={{ fontWeight: 900, color: "#111827" }}>{avg.toFixed(2)}</div>
+                    <div style={{ fontWeight: 900, color: "#111827" }}>
+                      {avg.toFixed(2)}
+                    </div>
                     <div style={{ color: "#6b7280" }}>({count} шт.)</div>
                   </div>
                 </div>
@@ -641,10 +822,17 @@ const Profile = () => {
               ) : myReviews.length > 0 ? (
                 <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
                   {myReviews.map((rv) => {
-                    const authorName = rv?.authorName || rv?.authorDisplayName || "Пользователь";
-                    const authorPhotoRel = rv?.authorPhotoUrl || rv?.authorPhotoURL || rv?.authorPhoto || null;
-                    const authorPhoto = authorPhotoRel ? `${API_BASE_URL}${authorPhotoRel}` : "https://via.placeholder.com/48?text=U";
-                    const authorProfileUrl = buildPublicProfileUrl(rv?.authorUserType, rv?.authorUserId);
+                    const authorName =
+                      rv?.authorName || rv?.authorDisplayName || "Пользователь";
+                    const authorPhotoRel =
+                      rv?.authorPhotoUrl || rv?.authorPhotoURL || rv?.authorPhoto || null;
+                    const authorPhoto = authorPhotoRel
+                      ? `${API_BASE_URL}${authorPhotoRel}`
+                      : "https://via.placeholder.com/48?text=U";
+                    const authorProfileUrl = buildPublicProfileUrl(
+                      rv?.authorUserType,
+                      rv?.authorUserId
+                    );
 
                     return (
                       <Card key={rv.id} style={{ borderRadius: 12, border: "1px solid #e5e7eb" }}>
@@ -681,13 +869,28 @@ const Profile = () => {
                             )}
 
                             <div style={{ flex: 1 }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  gap: 12,
+                                  flexWrap: "wrap",
+                                }}
+                              >
                                 {authorProfileUrl ? (
                                   <Link
                                     to={authorProfileUrl}
-                                    style={{ fontWeight: 900, color: "#111827", textDecoration: "none" }}
-                                    onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
-                                    onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
+                                    style={{
+                                      fontWeight: 900,
+                                      color: "#111827",
+                                      textDecoration: "none",
+                                    }}
+                                    onMouseEnter={(e) =>
+                                      (e.currentTarget.style.textDecoration = "underline")
+                                    }
+                                    onMouseLeave={(e) =>
+                                      (e.currentTarget.style.textDecoration = "none")
+                                    }
                                   >
                                     {authorName}
                                   </Link>
@@ -696,16 +899,29 @@ const Profile = () => {
                                 )}
 
                                 <div style={{ color: "#6b7280", fontSize: 13 }}>
-                                  {rv.createdAtUtc ? new Date(rv.createdAtUtc).toLocaleString() : ""}
+                                  {rv.createdAtUtc
+                                    ? new Date(rv.createdAtUtc).toLocaleString()
+                                    : ""}
                                 </div>
                               </div>
 
-                              <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 10 }}>
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 10,
+                                }}
+                              >
                                 <Stars value={rv.rating} size={15} />
                                 <div style={{ fontWeight: 900 }}>{rv.rating}/5</div>
                               </div>
 
-                              {rv.comment && <div style={{ marginTop: 8, color: "#111827" }}>{rv.comment}</div>}
+                              {rv.comment && (
+                                <div style={{ marginTop: 8, color: "#111827" }}>
+                                  {rv.comment}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </Card.Body>
@@ -723,7 +939,6 @@ const Profile = () => {
         </div>
       </Container>
 
-      {/* SETTINGS MODAL */}
       <Modal show={showSettingsModal} onHide={closeSettingsModal} centered backdrop="static">
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800 }}>Настройки профиля</Modal.Title>
@@ -744,7 +959,9 @@ const Profile = () => {
                 isInvalid={!!formErrors.firstName}
                 required
               />
-              <Form.Control.Feedback type="invalid">{formErrors.firstName}</Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">
+                {formErrors.firstName}
+              </Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formLastName">
@@ -758,13 +975,17 @@ const Profile = () => {
                 isInvalid={!!formErrors.lastName}
                 required
               />
-              <Form.Control.Feedback type="invalid">{formErrors.lastName}</Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">
+                {formErrors.lastName}
+              </Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formEmail">
               <Form.Label>Email</Form.Label>
               <Form.Control type="email" value={profileData.email} disabled />
-              <Form.Text className="text-muted">Email пока нельзя менять через этот экран (можно добавить позже).</Form.Text>
+              <Form.Text className="text-muted">
+                Email пока нельзя менять через этот экран.
+              </Form.Text>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formPhone">
@@ -777,19 +998,44 @@ const Profile = () => {
                 placeholder="Например +79991234567"
                 isInvalid={!!formErrors.phone}
               />
-              <Form.Control.Feedback type="invalid">{formErrors.phone}</Form.Control.Feedback>
+              <Form.Control.Feedback type="invalid">
+                {formErrors.phone}
+              </Form.Control.Feedback>
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="formPhoto">
               <Form.Label>Фотография</Form.Label>
-              <Form.Control type="file" name="photo" onChange={handleSettingsPhotoChange} accept="image/*" />
+              <Form.Control
+                type="file"
+                name="photo"
+                onChange={handleSettingsPhotoChange}
+                accept="image/*"
+              />
             </Form.Group>
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Button variant="primary" type="submit" style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="primary"
+                type="submit"
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Сохранить
               </Button>
-              <Button variant="outline-secondary" onClick={closeSettingsModal} style={{ fontWeight: 700, borderRadius: 10 }}>
+
+              <Button
+                variant="outline-dark"
+                type="button"
+                onClick={openPasswordModal}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
+                Сменить пароль
+              </Button>
+
+              <Button
+                variant="outline-secondary"
+                onClick={closeSettingsModal}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Отмена
               </Button>
             </div>
@@ -797,7 +1043,142 @@ const Profile = () => {
         </Modal.Body>
       </Modal>
 
-      {/* ADD APARTMENT MODAL */}
+      <Modal show={showPasswordModal} onHide={closePasswordModal} centered backdrop="static">
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontWeight: 800 }}>Смена пароля</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body>
+          {passwordError && <Alert variant="danger">{passwordError}</Alert>}
+          {passwordSuccess && <Alert variant="success">{passwordSuccess}</Alert>}
+
+          <Form onSubmit={handleChangePasswordSubmit}>
+            <Form.Group className="mb-3" controlId="currentPassword">
+              <Form.Label>Старый пароль</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showCurrentPassword ? "text" : "password"}
+                  name="currentPassword"
+                  value={passwordFormData.currentPassword}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Введите текущий пароль"
+                  isInvalid={!!passwordFormErrors.currentPassword}
+                  required
+                />
+                <Button
+                  variant="outline-secondary"
+                  type="button"
+                  onClick={() => setShowCurrentPassword((prev) => !prev)}
+                  aria-label={showCurrentPassword ? "Скрыть пароль" : "Показать пароль"}
+                >
+                  {showCurrentPassword ? <FaEyeSlash /> : <FaEye />}
+                </Button>
+                <Form.Control.Feedback type="invalid">
+                  {passwordFormErrors.currentPassword}
+                </Form.Control.Feedback>
+              </InputGroup>
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="newPassword">
+              <Form.Label>Новый пароль</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showNewPassword ? "text" : "password"}
+                  name="newPassword"
+                  value={passwordFormData.newPassword}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Введите новый пароль"
+                  isInvalid={!!passwordFormErrors.newPassword}
+                  required
+                />
+                <Button
+                  variant="outline-secondary"
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? "Скрыть пароль" : "Показать пароль"}
+                >
+                  {showNewPassword ? <FaEyeSlash /> : <FaEye />}
+                </Button>
+                <Form.Control.Feedback type="invalid">
+                  {passwordFormErrors.newPassword}
+                </Form.Control.Feedback>
+              </InputGroup>
+              <Form.Text className="text-muted">Минимум 6 символов.</Form.Text>
+            </Form.Group>
+
+            <Form.Group className="mb-3" controlId="confirmNewPassword">
+              <Form.Label>Повторите новый пароль</Form.Label>
+              <InputGroup>
+                <Form.Control
+                  type={showConfirmNewPassword ? "text" : "password"}
+                  name="confirmNewPassword"
+                  value={passwordFormData.confirmNewPassword}
+                  onChange={handlePasswordInputChange}
+                  placeholder="Повторите новый пароль"
+                  isInvalid={
+                    !!passwordFormErrors.confirmNewPassword || !!passwordsDoNotMatch
+                  }
+                  isValid={!!passwordsMatch && !passwordFormErrors.confirmNewPassword}
+                  required
+                />
+                <Button
+                  variant="outline-secondary"
+                  type="button"
+                  onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+                  aria-label={
+                    showConfirmNewPassword ? "Скрыть пароль" : "Показать пароль"
+                  }
+                >
+                  {showConfirmNewPassword ? <FaEyeSlash /> : <FaEye />}
+                </Button>
+
+                <Form.Control.Feedback type="invalid">
+                  {passwordFormErrors.confirmNewPassword ||
+                    (passwordsDoNotMatch ? "Пароли не совпадают" : "")}
+                </Form.Control.Feedback>
+
+                <Form.Control.Feedback type="valid">
+                  Пароли совпадают
+                </Form.Control.Feedback>
+              </InputGroup>
+
+              {passwordsDoNotMatch && (
+                <div className="text-danger mt-1" style={{ fontSize: "0.9rem" }}>
+                  Пароли не совпадают
+                </div>
+              )}
+
+              {passwordsMatch && (
+                <div className="text-success mt-1" style={{ fontSize: "0.9rem" }}>
+                  Пароли совпадают
+                </div>
+              )}
+            </Form.Group>
+
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={passwordLoading || passwordsDoNotMatch}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
+                {passwordLoading ? "Сохранение..." : "Сменить пароль"}
+              </Button>
+
+              <Button
+                variant="outline-secondary"
+                type="button"
+                onClick={closePasswordModal}
+                disabled={passwordLoading}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
+                Отмена
+              </Button>
+            </div>
+          </Form>
+        </Modal.Body>
+      </Modal>
+
       <Modal show={showAddModal} onHide={closeAddModal} centered backdrop="static">
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800 }}>Добавить квартиру</Modal.Title>
@@ -810,26 +1191,55 @@ const Profile = () => {
           <Form onSubmit={handleAddSubmit}>
             <Form.Group className="mb-3" controlId="addAddress">
               <Form.Label>Адрес *</Form.Label>
-              <Form.Control type="text" name="address" value={addFormData.address} onChange={handleAddInputChange} required />
+              <Form.Control
+                type="text"
+                name="address"
+                value={addFormData.address}
+                onChange={handleAddInputChange}
+                required
+              />
             </Form.Group>
 
             <Row className="g-3">
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="addRooms">
                   <Form.Label>Комнаты *</Form.Label>
-                  <Form.Control type="number" name="rooms" value={addFormData.rooms} onChange={handleAddInputChange} min="1" required />
+                  <Form.Control
+                    type="number"
+                    name="rooms"
+                    value={addFormData.rooms}
+                    onChange={handleAddInputChange}
+                    min="1"
+                    required
+                  />
                 </Form.Group>
               </Col>
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="addArea">
                   <Form.Label>Площадь *</Form.Label>
-                  <Form.Control type="number" step="0.1" name="area" value={addFormData.area} onChange={handleAddInputChange} min="0" required />
+                  <Form.Control
+                    type="number"
+                    step="0.1"
+                    name="area"
+                    value={addFormData.area}
+                    onChange={handleAddInputChange}
+                    min="0"
+                    required
+                  />
                 </Form.Group>
               </Col>
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="addPrice">
                   <Form.Label>Цена *</Form.Label>
-                  <Form.Control type="number" step="0.01" name="price" value={addFormData.price} onChange={handleAddInputChange} min="1" required />
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="price"
+                    value={addFormData.price}
+                    onChange={handleAddInputChange}
+                    min="1"
+                    required
+                  />
                 </Form.Group>
               </Col>
             </Row>
@@ -838,13 +1248,23 @@ const Profile = () => {
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="addFloor">
                   <Form.Label>Этаж</Form.Label>
-                  <Form.Control type="number" name="floor" value={addFormData.floor} onChange={handleAddInputChange} min="0" />
+                  <Form.Control
+                    type="number"
+                    name="floor"
+                    value={addFormData.floor}
+                    onChange={handleAddInputChange}
+                    min="0"
+                  />
                 </Form.Group>
               </Col>
               <Col md={8}>
                 <Form.Group className="mb-3" controlId="addHousingType">
                   <Form.Label>Тип жилья</Form.Label>
-                  <Form.Select name="housingType" value={addFormData.housingType} onChange={handleAddInputChange}>
+                  <Form.Select
+                    name="housingType"
+                    value={addFormData.housingType}
+                    onChange={handleAddInputChange}
+                  >
                     {housingTypes.map((t) => (
                       <option key={t} value={t}>
                         {t.replace("_", " ")}
@@ -857,12 +1277,23 @@ const Profile = () => {
 
             <Form.Group className="mb-3" controlId="addDesc">
               <Form.Label>Описание</Form.Label>
-              <Form.Control as="textarea" rows={3} name="description" value={addFormData.description} onChange={handleAddInputChange} />
+              <Form.Control
+                as="textarea"
+                rows={3}
+                name="description"
+                value={addFormData.description}
+                onChange={handleAddInputChange}
+              />
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="addStatus">
               <Form.Label>Статус</Form.Label>
-              <Form.Select name="statusId" value={addFormData.statusId} onChange={handleAddInputChange} required>
+              <Form.Select
+                name="statusId"
+                value={addFormData.statusId}
+                onChange={handleAddInputChange}
+                required
+              >
                 {statuses.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -873,14 +1304,27 @@ const Profile = () => {
 
             <Form.Group className="mb-3" controlId="addPhoto">
               <Form.Label>Фото</Form.Label>
-              <Form.Control type="file" onChange={handleAddFileChange} accept="image/*" />
+              <Form.Control
+                type="file"
+                onChange={handleAddFileChange}
+                accept="image/*"
+              />
             </Form.Group>
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Button variant="primary" type="submit" disabled={statuses.length === 0} style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={statuses.length === 0}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Добавить
               </Button>
-              <Button variant="outline-secondary" onClick={closeAddModal} style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="outline-secondary"
+                onClick={closeAddModal}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Отмена
               </Button>
             </div>
@@ -888,7 +1332,6 @@ const Profile = () => {
         </Modal.Body>
       </Modal>
 
-      {/* SELECT EDIT MODAL */}
       <Modal show={showSelectEditModal} onHide={closeSelectEditModal} centered backdrop="static">
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800 }}>Выберите квартиру</Modal.Title>
@@ -900,7 +1343,11 @@ const Profile = () => {
           <Form onSubmit={openEditFromSelection}>
             <Form.Group className="mb-3" controlId="selectApartment">
               <Form.Label>Квартира *</Form.Label>
-              <Form.Select value={selectedApartmentId || ""} onChange={handleSelectApartmentChange} required>
+              <Form.Select
+                value={selectedApartmentId || ""}
+                onChange={handleSelectApartmentChange}
+                required
+              >
                 <option value="">Выберите квартиру</option>
                 {myApartments.map((apt) => (
                   <option key={apt.id} value={apt.id}>
@@ -911,10 +1358,18 @@ const Profile = () => {
             </Form.Group>
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Button variant="primary" type="submit" style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="primary"
+                type="submit"
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Редактировать
               </Button>
-              <Button variant="outline-secondary" onClick={closeSelectEditModal} style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="outline-secondary"
+                onClick={closeSelectEditModal}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Отмена
               </Button>
             </div>
@@ -922,7 +1377,6 @@ const Profile = () => {
         </Modal.Body>
       </Modal>
 
-      {/* EDIT MODAL */}
       <Modal show={showEditModal} onHide={closeEditModal} centered backdrop="static">
         <Modal.Header closeButton>
           <Modal.Title style={{ fontWeight: 800 }}>Редактировать квартиру</Modal.Title>
@@ -935,26 +1389,55 @@ const Profile = () => {
           <Form onSubmit={handleEditSubmit}>
             <Form.Group className="mb-3" controlId="editAddress">
               <Form.Label>Адрес *</Form.Label>
-              <Form.Control type="text" name="address" value={editFormData.address} onChange={handleEditInputChange} required />
+              <Form.Control
+                type="text"
+                name="address"
+                value={editFormData.address}
+                onChange={handleEditInputChange}
+                required
+              />
             </Form.Group>
 
             <Row className="g-3">
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="editRooms">
                   <Form.Label>Комнаты *</Form.Label>
-                  <Form.Control type="number" name="rooms" value={editFormData.rooms} onChange={handleEditInputChange} min="1" required />
+                  <Form.Control
+                    type="number"
+                    name="rooms"
+                    value={editFormData.rooms}
+                    onChange={handleEditInputChange}
+                    min="1"
+                    required
+                  />
                 </Form.Group>
               </Col>
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="editArea">
                   <Form.Label>Площадь *</Form.Label>
-                  <Form.Control type="number" step="0.1" name="area" value={editFormData.area} onChange={handleEditInputChange} min="0" required />
+                  <Form.Control
+                    type="number"
+                    step="0.1"
+                    name="area"
+                    value={editFormData.area}
+                    onChange={handleEditInputChange}
+                    min="0"
+                    required
+                  />
                 </Form.Group>
               </Col>
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="editPrice">
                   <Form.Label>Цена *</Form.Label>
-                  <Form.Control type="number" step="0.01" name="price" value={editFormData.price} onChange={handleEditInputChange} min="1" required />
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="price"
+                    value={editFormData.price}
+                    onChange={handleEditInputChange}
+                    min="1"
+                    required
+                  />
                 </Form.Group>
               </Col>
             </Row>
@@ -963,13 +1446,23 @@ const Profile = () => {
               <Col md={4}>
                 <Form.Group className="mb-3" controlId="editFloor">
                   <Form.Label>Этаж</Form.Label>
-                  <Form.Control type="number" name="floor" value={editFormData.floor} onChange={handleEditInputChange} min="0" />
+                  <Form.Control
+                    type="number"
+                    name="floor"
+                    value={editFormData.floor}
+                    onChange={handleEditInputChange}
+                    min="0"
+                  />
                 </Form.Group>
               </Col>
               <Col md={8}>
                 <Form.Group className="mb-3" controlId="editHousingType">
                   <Form.Label>Тип жилья</Form.Label>
-                  <Form.Select name="housingType" value={editFormData.housingType} onChange={handleEditInputChange}>
+                  <Form.Select
+                    name="housingType"
+                    value={editFormData.housingType}
+                    onChange={handleEditInputChange}
+                  >
                     {housingTypes.map((t) => (
                       <option key={t} value={t}>
                         {t.replace("_", " ")}
@@ -982,12 +1475,23 @@ const Profile = () => {
 
             <Form.Group className="mb-3" controlId="editDesc">
               <Form.Label>Описание</Form.Label>
-              <Form.Control as="textarea" rows={3} name="description" value={editFormData.description} onChange={handleEditInputChange} />
+              <Form.Control
+                as="textarea"
+                rows={3}
+                name="description"
+                value={editFormData.description}
+                onChange={handleEditInputChange}
+              />
             </Form.Group>
 
             <Form.Group className="mb-3" controlId="editStatus">
               <Form.Label>Статус *</Form.Label>
-              <Form.Select name="statusId" value={editFormData.statusId} onChange={handleEditInputChange} required>
+              <Form.Select
+                name="statusId"
+                value={editFormData.statusId}
+                onChange={handleEditInputChange}
+                required
+              >
                 {statuses.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
@@ -998,14 +1502,27 @@ const Profile = () => {
 
             <Form.Group className="mb-3" controlId="editPhoto">
               <Form.Label>Фото</Form.Label>
-              <Form.Control type="file" onChange={handleEditFileChange} accept="image/*" />
+              <Form.Control
+                type="file"
+                onChange={handleEditFileChange}
+                accept="image/*"
+              />
             </Form.Group>
 
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <Button variant="primary" type="submit" disabled={statuses.length === 0} style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={statuses.length === 0}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Сохранить
               </Button>
-              <Button variant="outline-secondary" onClick={closeEditModal} style={{ fontWeight: 700, borderRadius: 10 }}>
+              <Button
+                variant="outline-secondary"
+                onClick={closeEditModal}
+                style={{ fontWeight: 700, borderRadius: 10 }}
+              >
                 Отмена
               </Button>
             </div>

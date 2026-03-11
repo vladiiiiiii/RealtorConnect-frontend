@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useContext, useMemo } from "react";
 import { Container, Row, Col, Card, Button } from "react-bootstrap";
 import { AuthContext } from "../context/AuthContext";
 import { FaHeart, FaHome } from "react-icons/fa";
@@ -16,13 +16,27 @@ const Favorites = () => {
   const { user } = useContext(AuthContext);
   const location = useLocation();
 
-  const [favorites, setFavorites] = useState([]); // apartments
+  const [favorites, setFavorites] = useState([]);
   const [viewedIds, setViewedIds] = useState(new Set());
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Загружаем избранные квартиры (как у тебя было)
+  const isOwnApartment = (apartment) => {
+    if (!user || !apartment) return false;
+
+    const userId = Number(user.id);
+
+    return (
+      (apartment.realtorId !== null &&
+        apartment.realtorId !== undefined &&
+        Number(apartment.realtorId) === userId) ||
+      (apartment.clientId !== null &&
+        apartment.clientId !== undefined &&
+        Number(apartment.clientId) === userId)
+    );
+  };
+
   useEffect(() => {
     const fetchFavorites = async () => {
       if (!user || user.role !== "Client") {
@@ -37,7 +51,13 @@ const Favorites = () => {
       try {
         const response = await getMyFavorites(user.id);
         const favoritesData = response.data?.$values || response.data || [];
-        setFavorites(favoritesData.map((fav) => fav.apartment).filter(Boolean));
+
+        const apartments = favoritesData
+          .map((fav) => fav.apartment)
+          .filter(Boolean)
+          .filter((apartment) => !isOwnApartment(apartment));
+
+        setFavorites(apartments);
       } catch (err) {
         console.error("Error fetching favorites:", err);
         setError("Не удалось загрузить избранное");
@@ -49,7 +69,6 @@ const Favorites = () => {
     fetchFavorites();
   }, [user]);
 
-  // ✅ Подгружаем просмотренные (чтобы серило + бейдж)
   useEffect(() => {
     const loadViewed = async () => {
       if (!(user && user.role === "Client")) {
@@ -63,15 +82,14 @@ const Favorites = () => {
         const arr = Array.isArray(ids) ? ids.map(Number) : [];
         setViewedIds(new Set(arr));
       } catch (e) {
+        console.error("Error loading viewed ids:", e);
         setViewedIds(new Set());
       }
     };
 
-    // ✅ чтобы после возврата из деталей обновилось
     loadViewed();
   }, [user, location.pathname]);
 
-  // Обработчик удаления из избранного (как у тебя было)
   const removeFromFavorites = async (apartmentId) => {
     try {
       await removeFavorite(user.id, apartmentId);
@@ -120,7 +138,8 @@ const Favorites = () => {
       ) : (
         <Row>
           {favorites.map((apartment) => {
-            const isViewed = viewedIds.has(Number(apartment.id));
+            const isViewed =
+              viewedIds.has(Number(apartment.id)) && !isOwnApartment(apartment);
 
             return (
               <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
@@ -138,7 +157,6 @@ const Favorites = () => {
                         className={`apartment-image ${isViewed ? "viewed-img" : ""}`}
                       />
 
-                      {/* ✅ Бейдж "Просмотрено" как Авито */}
                       {isViewed && <div className="viewed-badge">Просмотрено</div>}
                     </div>
 
@@ -242,7 +260,7 @@ const Favorites = () => {
         }
 
         .image-wrapper {
-          position: relative; /* ✅ нужно для бейджа */
+          position: relative;
         }
 
         .apartment-image {
@@ -251,7 +269,6 @@ const Favorites = () => {
           border-radius: 12px 12px 0 0;
         }
 
-        /* ✅ просмотрено: серость + бейдж */
         .apartment-card.viewed {
           opacity: 0.78;
         }
@@ -344,10 +361,7 @@ const Favorites = () => {
             height: 150px;
           }
 
-          .card-title {
-            font-size: 1rem;
-          }
-
+          .card-title,
           .card-address,
           .card-price,
           .card-area {
