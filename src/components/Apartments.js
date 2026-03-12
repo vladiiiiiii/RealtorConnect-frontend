@@ -265,6 +265,8 @@ const Apartments = ({ refresh, filteredApartments }) => {
                         className="flex-grow-1"
                         style={{ color: "#374151", fontSize: "0.95rem" }}
                       >
+                        <strong>Регион:</strong> {apartment.region?.name || "Не указан"}
+                        <br />
                         <strong>Адрес:</strong> {apartment.address}
                         <br />
                         <strong>Площадь:</strong> {apartment.area} м²

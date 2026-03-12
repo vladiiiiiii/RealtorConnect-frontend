@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { Container, Row, Col, Card, Button, Modal, Form, Alert, Nav } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
-import axios from 'axios';
-import { AuthContext } from '../context/AuthContext';
+import React, { useState, useEffect, useContext } from "react";
+import { Container, Row, Col, Card, Button, Modal, Form, Alert, Nav } from "react-bootstrap";
+import { Link } from "react-router-dom";
+import axios from "axios";
+import { AuthContext } from "../context/AuthContext";
 
 const MyApartments = () => {
   const { user } = useContext(AuthContext);
@@ -14,43 +14,49 @@ const MyApartments = () => {
   const [editError, setEditError] = useState(null);
   const [selectedApartment, setSelectedApartment] = useState(null);
   const [editFormData, setEditFormData] = useState({
-    address: '',
-    rooms: '',
-    area: '',
-    price: '',
-    description: '',
-    statusId: '',
-    floor: '',
-    housingType: '',
+    address: "",
+    rooms: "",
+    area: "",
+    price: "",
+    description: "",
+    statusId: "",
+    floor: "",
+    housingType: "",
+    regionId: "",
   });
   const [photo, setPhoto] = useState(null);
 
   const [statuses, setStatuses] = useState([]);
   const [statusError, setStatusError] = useState(null);
 
+  const [regions, setRegions] = useState([]);
+  const [regionsError, setRegionsError] = useState(null);
+
   const [showAddModal, setShowAddModal] = useState(false);
   const [addFormData, setAddFormData] = useState({
-    address: '',
-    rooms: '',
-    area: '',
-    price: '',
-    description: '',
-    statusId: '1',
-    floor: '',
-    housingType: 'Новостройка',
+    address: "",
+    rooms: "",
+    area: "",
+    price: "",
+    description: "",
+    statusId: "1",
+    floor: "",
+    housingType: "Новостройка",
+    regionId: "",
   });
   const [addError, setAddError] = useState(null);
   const [addPhoto, setAddPhoto] = useState(null);
 
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [filterFormData, setFilterFormData] = useState({
-    minPrice: '',
-    maxPrice: '',
-    address: '',
-    area: '',
-    rooms: '',
-    floor: '',
-    housingType: '',
+    minPrice: "",
+    maxPrice: "",
+    address: "",
+    area: "",
+    rooms: "",
+    floor: "",
+    housingType: "",
+    regionId: "",
   });
   const [filterError, setFilterError] = useState(null);
   const [filteredApartments, setFilteredApartments] = useState(null);
@@ -59,53 +65,49 @@ const MyApartments = () => {
   const [apartmentToDelete, setApartmentToDelete] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
 
-  const housingTypes = ['Новостройка', 'Вторичное', 'Нежилое_помещение'];
+  const housingTypes = ["Новостройка", "Вторичное", "Нежилое_помещение"];
 
   useEffect(() => {
-    const fetchMyApartments = async () => {
+    const fetchInitialData = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/apartments/my-apartments', {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
-        console.log('My apartments response:', response.data);
+        const [apartmentsRes, statusesRes, regionsRes] = await Promise.all([
+          axios.get("http://localhost:5000/api/apartments/my-apartments", {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+            },
+          }),
+          axios.get("http://localhost:5000/api/apartments/statuses"),
+          axios.get("http://localhost:5000/api/apartments/regions"),
+        ]);
 
-        if (response.data && response.data.$values) {
-          setApartments(response.data.$values);
-        } else if (Array.isArray(response.data)) {
-          setApartments(response.data);
-        } else {
-          throw new Error('Unexpected API response format');
-        }
+        const apartmentsData = apartmentsRes.data?.$values || apartmentsRes.data || [];
+        const statusesData = statusesRes.data?.$values || statusesRes.data || [];
+        const regionsData = regionsRes.data?.$values || regionsRes.data || [];
+
+        setApartments(Array.isArray(apartmentsData) ? apartmentsData : []);
+        setStatuses(Array.isArray(statusesData) ? statusesData : []);
+        setRegions(Array.isArray(regionsData) ? regionsData : []);
       } catch (err) {
-        console.error('Error fetching my apartments:', err);
-        setError('Не удалось загрузить ваши квартиры.');
+        console.error("Error fetching initial data:", err);
+        setError("Не удалось загрузить ваши квартиры.");
+        setStatusError("Не удалось загрузить статусы.");
+        setRegionsError("Не удалось загрузить регионы.");
       } finally {
         setLoading(false);
       }
     };
 
-    const fetchStatuses = async () => {
-      try {
-        const response = await axios.get('http://localhost:5000/api/apartments/statuses');
-        console.log('Statuses response:', response.data);
-        const statusesData = response.data.$values || response.data;
-        if (Array.isArray(statusesData) && statusesData.length > 0) {
-          setStatuses(statusesData);
-        } else {
-          throw new Error('Statuses data is not an array or is empty');
-        }
-      } catch (err) {
-        console.error('Error fetching statuses:', err);
-        setStatusError('Не удалось загрузить статусы. Попробуйте позже.');
-        setStatuses([]);
-      }
-    };
-
-    fetchMyApartments();
-    fetchStatuses();
+    fetchInitialData();
   }, []);
+
+  const reloadMyApartments = async () => {
+    const res = await axios.get("http://localhost:5000/api/apartments/my-apartments", {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("token")}`,
+      },
+    });
+    setApartments(res.data?.$values || res.data || []);
+  };
 
   const handleFilterInputChange = (e) => {
     const { name, value } = e.target;
@@ -117,12 +119,12 @@ const MyApartments = () => {
     setFilterError(null);
 
     if (filterFormData.minPrice && parseFloat(filterFormData.minPrice) <= 0) {
-      setFilterError('Минимальная цена должна быть больше 0');
+      setFilterError("Минимальная цена должна быть больше 0");
       return;
     }
 
     if (filterFormData.maxPrice && parseFloat(filterFormData.maxPrice) <= 0) {
-      setFilterError('Максимальная цена должна быть больше 0');
+      setFilterError("Максимальная цена должна быть больше 0");
       return;
     }
 
@@ -131,49 +133,57 @@ const MyApartments = () => {
       filterFormData.maxPrice &&
       parseFloat(filterFormData.minPrice) > parseFloat(filterFormData.maxPrice)
     ) {
-      setFilterError('Минимальная цена не может быть больше максимальной');
+      setFilterError("Минимальная цена не может быть больше максимальной");
       return;
     }
 
     if (filterFormData.area && parseFloat(filterFormData.area) < 0) {
-      setFilterError('Площадь не может быть меньше 0');
+      setFilterError("Площадь не может быть меньше 0");
       return;
     }
 
-    if (filterFormData.rooms && parseInt(filterFormData.rooms) < 1) {
-      setFilterError('Количество комнат должно быть больше 0');
+    if (filterFormData.rooms && parseInt(filterFormData.rooms, 10) < 1) {
+      setFilterError("Количество комнат должно быть больше 0");
       return;
     }
 
-    if (filterFormData.floor && parseInt(filterFormData.floor) < 0) {
-      setFilterError('Этаж не может быть меньше 0');
+    if (filterFormData.floor && parseInt(filterFormData.floor, 10) < 0) {
+      setFilterError("Этаж не может быть меньше 0");
       return;
     }
 
     try {
       const params = new URLSearchParams();
-      if (filterFormData.minPrice) params.append('minPrice', parseFloat(filterFormData.minPrice).toString());
-      if (filterFormData.maxPrice) params.append('maxPrice', parseFloat(filterFormData.maxPrice).toString());
-      if (filterFormData.address) params.append('address', encodeURIComponent(filterFormData.address));
-      if (filterFormData.area) params.append('area', parseFloat(filterFormData.area).toString());
-      if (filterFormData.rooms) params.append('rooms', parseInt(filterFormData.rooms).toString());
-      if (filterFormData.floor) params.append('floor', parseInt(filterFormData.floor).toString());
-      if (filterFormData.housingType) params.append('housingType', filterFormData.housingType);
+      if (filterFormData.minPrice) params.append("minPrice", filterFormData.minPrice);
+      if (filterFormData.maxPrice) params.append("maxPrice", filterFormData.maxPrice);
+      if (filterFormData.address) params.append("address", filterFormData.address);
+      if (filterFormData.area) params.append("area", filterFormData.area);
+      if (filterFormData.rooms) params.append("rooms", filterFormData.rooms);
+      if (filterFormData.floor) params.append("floor", filterFormData.floor);
+      if (filterFormData.housingType) params.append("housingType", filterFormData.housingType);
+      if (filterFormData.regionId) params.append("regionId", filterFormData.regionId);
 
-      console.log('Filter request URL:', `http://localhost:5000/api/apartments/filter?${params.toString()}`);
+      const response = await axios.get(
+        `http://localhost:5000/api/apartments/filter?${params.toString()}`,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+        }
+      );
 
-      const response = await axios.get(`http://localhost:5000/api/apartments/filter?${params.toString()}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-      console.log('Filter response:', response.data);
+      const allFiltered = response.data?.$values || response.data || [];
+      const onlyMine = allFiltered.filter((apartment) =>
+        user.role === "Client"
+          ? Number(apartment.clientId) === Number(user.id)
+          : Number(apartment.realtorId) === Number(user.id)
+      );
 
-      setFilteredApartments(response.data.$values || response.data);
+      setFilteredApartments(onlyMine);
       handleCloseFilterModal();
     } catch (err) {
-      console.error('Error filtering apartments:', err);
-      setFilterError(err.response?.data?.message || 'Ошибка при применении фильтров');
+      console.error("Error filtering apartments:", err);
+      setFilterError(err.response?.data?.message || "Ошибка при применении фильтров");
     }
   };
 
@@ -181,13 +191,14 @@ const MyApartments = () => {
     setShowFilterModal(false);
     setFilterError(null);
     setFilterFormData({
-      minPrice: '',
-      maxPrice: '',
-      address: '',
-      area: '',
-      rooms: '',
-      floor: '',
-      housingType: '',
+      minPrice: "",
+      maxPrice: "",
+      address: "",
+      area: "",
+      rooms: "",
+      floor: "",
+      housingType: "",
+      regionId: "",
     });
   };
 
@@ -209,75 +220,78 @@ const MyApartments = () => {
     e.preventDefault();
     setAddError(null);
 
-    if (!addFormData.address || !addFormData.rooms || !addFormData.area || !addFormData.price || !addFormData.housingType) {
-      setAddError('Пожалуйста, заполните все обязательные поля');
+    if (
+      !addFormData.address ||
+      !addFormData.rooms ||
+      !addFormData.area ||
+      !addFormData.price ||
+      !addFormData.housingType ||
+      !addFormData.regionId
+    ) {
+      setAddError("Пожалуйста, заполните все обязательные поля, включая регион");
       return;
     }
 
-    if (addFormData.rooms < 1) {
-      setAddError('Количество комнат должно быть больше 0');
+    if (parseInt(addFormData.rooms, 10) < 1) {
+      setAddError("Количество комнат должно быть больше 0");
       return;
     }
 
-    if (addFormData.area < 0) {
-      setAddError('Площадь не может быть меньше 0');
+    if (parseFloat(addFormData.area) < 0) {
+      setAddError("Площадь не может быть меньше 0");
       return;
     }
 
     if (parseFloat(addFormData.price) <= 0) {
-      setAddError('Цена должна быть больше 0');
+      setAddError("Цена должна быть больше 0");
       return;
     }
 
-    if (addFormData.floor && parseInt(addFormData.floor) < 0) {
-      setAddError('Этаж не может быть меньше 0');
+    if (addFormData.floor && parseInt(addFormData.floor, 10) < 0) {
+      setAddError("Этаж не может быть меньше 0");
       return;
     }
 
     try {
       const newApartment = {
         address: addFormData.address,
-        rooms: parseInt(addFormData.rooms),
+        rooms: parseInt(addFormData.rooms, 10),
         area: parseFloat(addFormData.area),
         price: parseFloat(addFormData.price),
         description: addFormData.description || null,
-        statusId: parseInt(addFormData.statusId) || 1,
-        floor: parseInt(addFormData.floor) || 0,
+        statusId: parseInt(addFormData.statusId, 10) || 1,
+        floor: parseInt(addFormData.floor, 10) || 0,
         housingType: addFormData.housingType,
+        regionId: parseInt(addFormData.regionId, 10),
       };
 
-      const response = await axios.post('http://localhost:5000/api/apartments', newApartment, {
+      const response = await axios.post("http://localhost:5000/api/apartments", newApartment, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
       });
 
       if (addPhoto) {
         const formDataPhoto = new FormData();
-        formDataPhoto.append('file', addPhoto);
+        formDataPhoto.append("file", addPhoto);
 
-        await axios.post(`http://localhost:5000/api/apartments/${response.data.id}/upload-photo`, formDataPhoto, {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-            'Content-Type': 'multipart/form-data',
-          },
-        });
+        await axios.post(
+          `http://localhost:5000/api/apartments/${response.data.id}/upload-photo`,
+          formDataPhoto,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+              "Content-Type": "multipart/form-data",
+            },
+          }
+        );
       }
 
-      const fetchMyApartments = async () => {
-        const res = await axios.get('http://localhost:5000/api/apartments/my-apartments', {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem('token')}`,
-          },
-        });
-        setApartments(res.data.$values || res.data);
-      };
-      await fetchMyApartments();
-
+      await reloadMyApartments();
       handleCloseAddModal();
     } catch (err) {
-      console.error('Error adding apartment:', err);
-      setAddError(err.response?.data?.message || 'Ошибка при добавлении квартиры');
+      console.error("Error adding apartment:", err);
+      setAddError(err.response?.data?.message || "Ошибка при добавлении квартиры");
     }
   };
 
@@ -285,14 +299,15 @@ const MyApartments = () => {
     setShowAddModal(false);
     setAddError(null);
     setAddFormData({
-      address: '',
-      rooms: '',
-      area: '',
-      price: '',
-      description: '',
-      statusId: '1',
-      floor: '',
-      housingType: 'Новостройка',
+      address: "",
+      rooms: "",
+      area: "",
+      price: "",
+      description: "",
+      statusId: "1",
+      floor: "",
+      housingType: "Новостройка",
+      regionId: "",
     });
     setAddPhoto(null);
   };
@@ -304,10 +319,11 @@ const MyApartments = () => {
       rooms: apartment.rooms,
       area: apartment.area,
       price: apartment.price,
-      description: apartment.description || '',
+      description: apartment.description || "",
       statusId: apartment.statusId.toString(),
       floor: apartment.floor.toString(),
       housingType: apartment.housingType,
+      regionId: apartment.regionId ? apartment.regionId.toString() : "",
     });
     setShowEditModal(true);
   };
@@ -317,14 +333,15 @@ const MyApartments = () => {
     setEditError(null);
     setSelectedApartment(null);
     setEditFormData({
-      address: '',
-      rooms: '',
-      area: '',
-      price: '',
-      description: '',
-      statusId: '',
-      floor: '',
-      housingType: '',
+      address: "",
+      rooms: "",
+      area: "",
+      price: "",
+      description: "",
+      statusId: "",
+      floor: "",
+      housingType: "",
+      regionId: "",
     });
     setPhoto(null);
   };
@@ -342,28 +359,35 @@ const MyApartments = () => {
     e.preventDefault();
     setEditError(null);
 
-    if (!editFormData.address || !editFormData.rooms || !editFormData.area || !editFormData.price || !editFormData.housingType) {
-      setEditError('Пожалуйста, заполните все обязательные поля');
+    if (
+      !editFormData.address ||
+      !editFormData.rooms ||
+      !editFormData.area ||
+      !editFormData.price ||
+      !editFormData.housingType ||
+      !editFormData.regionId
+    ) {
+      setEditError("Пожалуйста, заполните все обязательные поля, включая регион");
       return;
     }
 
-    if (editFormData.rooms < 1) {
-      setEditError('Количество комнат должно быть больше 0');
+    if (parseInt(editFormData.rooms, 10) < 1) {
+      setEditError("Количество комнат должно быть больше 0");
       return;
     }
 
-    if (editFormData.area < 0) {
-      setEditError('Площадь не может быть меньше 0');
+    if (parseFloat(editFormData.area) < 0) {
+      setEditError("Площадь не может быть меньше 0");
       return;
     }
 
     if (parseFloat(editFormData.price) <= 0) {
-      setEditError('Цена должна быть больше 0');
+      setEditError("Цена должна быть больше 0");
       return;
     }
 
-    if (editFormData.floor && parseInt(editFormData.floor) < 0) {
-      setEditError('Этаж не может быть меньше 0');
+    if (editFormData.floor && parseInt(editFormData.floor, 10) < 0) {
+      setEditError("Этаж не может быть меньше 0");
       return;
     }
 
@@ -371,54 +395,49 @@ const MyApartments = () => {
       const updatedApartment = {
         id: selectedApartment.id,
         address: editFormData.address,
-        rooms: parseInt(editFormData.rooms),
+        rooms: parseInt(editFormData.rooms, 10),
         area: parseFloat(editFormData.area),
         price: parseFloat(editFormData.price),
         description: editFormData.description || null,
-        statusId: parseInt(editFormData.statusId),
+        statusId: parseInt(editFormData.statusId, 10),
         realtorId: selectedApartment.realtorId,
         clientId: selectedApartment.clientId,
-        floor: parseInt(editFormData.floor) || 0,
+        floor: parseInt(editFormData.floor, 10) || 0,
         housingType: editFormData.housingType,
+        regionId: parseInt(editFormData.regionId, 10),
       };
 
-      await axios.put(`http://localhost:5000/api/apartments/${selectedApartment.id}`, updatedApartment, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
-        },
-      });
-
-      let newPhotoUrl = selectedApartment.photoUrl;
+      await axios.put(
+        `http://localhost:5000/api/apartments/${selectedApartment.id}`,
+        updatedApartment,
+        {
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+        }
+      );
 
       if (photo) {
         const formDataPhoto = new FormData();
-        formDataPhoto.append('file', photo);
+        formDataPhoto.append("file", photo);
 
-        const photoResponse = await axios.post(
+        await axios.post(
           `http://localhost:5000/api/apartments/${selectedApartment.id}/upload-photo`,
           formDataPhoto,
           {
             headers: {
-              Authorization: `Bearer ${localStorage.getItem('token')}`,
-              'Content-Type': 'multipart/form-data',
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+              "Content-Type": "multipart/form-data",
             },
           }
         );
-
-        newPhotoUrl = photoResponse.data.photoUrl;
       }
 
-      const updatedApartments = apartments.map((apt) =>
-        apt.id === selectedApartment.id
-          ? { ...apt, ...updatedApartment, photoUrl: newPhotoUrl, status: statuses.find(s => s.id === parseInt(editFormData.statusId)) }
-          : apt
-      );
-      setApartments(updatedApartments);
-
+      await reloadMyApartments();
       handleCloseEditModal();
     } catch (err) {
-      console.error('Error editing apartment:', err);
-      setEditError(err.response?.data?.message || 'Ошибка при редактировании квартиры');
+      console.error("Error editing apartment:", err);
+      setEditError(err.response?.data?.message || "Ошибка при редактировании квартиры");
     }
   };
 
@@ -438,15 +457,18 @@ const MyApartments = () => {
     try {
       await axios.delete(`http://localhost:5000/api/apartments/${apartmentToDelete.id}`, {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`,
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
       });
 
       setApartments(apartments.filter((apt) => apt.id !== apartmentToDelete.id));
+      if (filteredApartments) {
+        setFilteredApartments(filteredApartments.filter((apt) => apt.id !== apartmentToDelete.id));
+      }
       handleCloseDeleteModal();
     } catch (err) {
-      console.error('Error deleting apartment:', err);
-      setDeleteError(err.response?.data?.message || 'Ошибка при удалении квартиры');
+      console.error("Error deleting apartment:", err);
+      setDeleteError(err.response?.data?.message || "Ошибка при удалении квартиры");
     }
   };
 
@@ -466,6 +488,8 @@ const MyApartments = () => {
     );
   }
 
+  const currentList = filteredApartments || apartments;
+
   return (
     <Container className="my-5">
       <Nav className="sub-nav mb-4">
@@ -484,75 +508,76 @@ const MyApartments = () => {
       </Nav>
 
       {error && <Alert variant="danger">{error}</Alert>}
-      <h1 className="mb-4" style={{ textAlign: 'center' }}>
+      {regionsError && <Alert variant="danger">{regionsError}</Alert>}
+      <h1 className="mb-4" style={{ textAlign: "center" }}>
         Мои квартиры
       </h1>
+
       <Row>
-  {(filteredApartments || apartments).length > 0 ? (
-    (filteredApartments || apartments).map((apartment) => (
-      <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
-        <Link to={`/apartments/${apartment.id}`} className="card-link">
-          <Card style={{ height: '100%' }} className="apartments-card">
-            <Card.Img
-              variant="top"
-              src={
-                apartment.photoUrl
-                  ? `http://localhost:5000${apartment.photoUrl}`
-                  : 'https://via.placeholder.com/300x200?text=Нет+фото'
-              }
-              alt={apartment.address}
-              style={{ height: '200px', objectFit: 'cover' }}
-            />
-            <Card.Body>
-              <Card.Text>
-                <strong>
-                  {apartment.rooms} x{' '}
-                  {apartment.rooms > 1 ? 'комнатная' : 'комнатная'} квартира
-                </strong>
-                <br />
-                Площадь: {apartment.area} м²
-                <br />
-                Этаж: {apartment.floor}
-                <br />
-                Тип жилья: {apartment.housingType.replace('_', ' ')}
-                <br />
-                Цена: {apartment.price} ₽
-                <br />
-                Адрес: {apartment.address}
-                <br />
-                Статус: {apartment.status?.name || 'Неизвестно'}
-              </Card.Text>
-              <div className="d-flex gap-2">
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault(); // Предотвращаем переход по ссылке
-                    handleShowEditModal(apartment);
-                  }}
-                >
-                  Редактировать
-                </Button>
-                <Button
-                  variant="danger"
-                  size="sm"
-                  onClick={(e) => {
-                    e.preventDefault(); // Предотвращаем переход по ссылке
-                    handleShowDeleteModal(apartment);
-                  }}
-                >
-                  Удалить
-                </Button>
-              </div>
-            </Card.Body>
-          </Card>
-        </Link>
-      </Col>
-    ))
-  ) : (
-    <p>У вас пока нет квартир.</p>
-  )}
-</Row>
+        {currentList.length > 0 ? (
+          currentList.map((apartment) => (
+            <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
+              <Link to={`/apartments/${apartment.id}`} className="card-link">
+                <Card style={{ height: "100%" }} className="apartments-card">
+                  <Card.Img
+                    variant="top"
+                    src={
+                      apartment.photoUrl
+                        ? `http://localhost:5000${apartment.photoUrl}`
+                        : "https://via.placeholder.com/300x200?text=Нет+фото"
+                    }
+                    alt={apartment.address}
+                    style={{ height: "200px", objectFit: "cover" }}
+                  />
+                  <Card.Body>
+                    <Card.Text>
+                      <strong>{apartment.rooms}-комнатная квартира</strong>
+                      <br />
+                      Регион: {apartment.region?.name || "Не указан"}
+                      <br />
+                      Площадь: {apartment.area} м²
+                      <br />
+                      Этаж: {apartment.floor}
+                      <br />
+                      Тип жилья: {String(apartment.housingType).replace("_", " ")}
+                      <br />
+                      Цена: {apartment.price} ₽
+                      <br />
+                      Адрес: {apartment.address}
+                      <br />
+                      Статус: {apartment.status?.name || "Неизвестно"}
+                    </Card.Text>
+                    <div className="d-flex gap-2">
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleShowEditModal(apartment);
+                        }}
+                      >
+                        Редактировать
+                      </Button>
+                      <Button
+                        variant="danger"
+                        size="sm"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          handleShowDeleteModal(apartment);
+                        }}
+                      >
+                        Удалить
+                      </Button>
+                    </div>
+                  </Card.Body>
+                </Card>
+              </Link>
+            </Col>
+          ))
+        ) : (
+          <p>У вас пока нет квартир.</p>
+        )}
+      </Row>
 
       <Modal show={showEditModal} onHide={handleCloseEditModal}>
         <Modal.Header closeButton>
@@ -561,7 +586,26 @@ const MyApartments = () => {
         <Modal.Body>
           {editError && <Alert variant="danger">{editError}</Alert>}
           {statusError && <Alert variant="danger">{statusError}</Alert>}
+          {regionsError && <Alert variant="danger">{regionsError}</Alert>}
+
           <Form onSubmit={handleEditSubmit}>
+            <Form.Group className="mb-3" controlId="editRegionId">
+              <Form.Label>Регион *</Form.Label>
+              <Form.Select
+                name="regionId"
+                value={editFormData.regionId}
+                onChange={handleEditInputChange}
+                required
+              >
+                <option value="">Выберите регион</option>
+                {regions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="formAddress">
               <Form.Label>Адрес *</Form.Label>
               <Form.Control
@@ -639,7 +683,7 @@ const MyApartments = () => {
                 <option value="">Выберите тип жилья</option>
                 {housingTypes.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace('_', ' ')}
+                    {type.replace("_", " ")}
                   </option>
                 ))}
               </Form.Select>
@@ -688,7 +732,11 @@ const MyApartments = () => {
               />
             </Form.Group>
 
-            <Button variant="primary" type="submit" disabled={statuses.length === 0}>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={statuses.length === 0 || regions.length === 0}
+            >
               Сохранить
             </Button>
           </Form>
@@ -702,7 +750,26 @@ const MyApartments = () => {
         <Modal.Body>
           {addError && <Alert variant="danger">{addError}</Alert>}
           {statusError && <Alert variant="danger">{statusError}</Alert>}
+          {regionsError && <Alert variant="danger">{regionsError}</Alert>}
+
           <Form onSubmit={handleAddSubmit}>
+            <Form.Group className="mb-3" controlId="addRegionId">
+              <Form.Label>Регион *</Form.Label>
+              <Form.Select
+                name="regionId"
+                value={addFormData.regionId}
+                onChange={handleAddInputChange}
+                required
+              >
+                <option value="">Выберите регион</option>
+                {regions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="formAddress">
               <Form.Label>Адрес *</Form.Label>
               <Form.Control
@@ -780,7 +847,7 @@ const MyApartments = () => {
                 <option value="">Выберите тип жилья</option>
                 {housingTypes.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace('_', ' ')}
+                    {type.replace("_", " ")}
                   </option>
                 ))}
               </Form.Select>
@@ -829,7 +896,11 @@ const MyApartments = () => {
               />
             </Form.Group>
 
-            <Button variant="primary" type="submit" disabled={statuses.length === 0}>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={statuses.length === 0 || regions.length === 0}
+            >
               Добавить
             </Button>
           </Form>
@@ -842,7 +913,25 @@ const MyApartments = () => {
         </Modal.Header>
         <Modal.Body>
           {filterError && <Alert variant="danger">{filterError}</Alert>}
+          {regionsError && <Alert variant="danger">{regionsError}</Alert>}
+
           <Form onSubmit={handleFilterSubmit}>
+            <Form.Group className="mb-3" controlId="filterRegionId">
+              <Form.Label>Регион</Form.Label>
+              <Form.Select
+                name="regionId"
+                value={filterFormData.regionId}
+                onChange={handleFilterInputChange}
+              >
+                <option value="">Все регионы</option>
+                {regions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="formMinPrice">
               <Form.Label>Минимальная цена (₽)</Form.Label>
               <Form.Control
@@ -876,7 +965,7 @@ const MyApartments = () => {
                 name="address"
                 value={filterFormData.address}
                 onChange={handleFilterInputChange}
-                placeholder="Введите часть адреса (например, Ленина)"
+                placeholder="Введите часть адреса"
               />
             </Form.Group>
 
@@ -927,7 +1016,7 @@ const MyApartments = () => {
                 <option value="">Все типы</option>
                 {housingTypes.map((type) => (
                   <option key={type} value={type}>
-                    {type.replace('_', ' ')}
+                    {type.replace("_", " ")}
                   </option>
                 ))}
               </Form.Select>
@@ -949,7 +1038,10 @@ const MyApartments = () => {
         </Modal.Header>
         <Modal.Body>
           {deleteError && <Alert variant="danger">{deleteError}</Alert>}
-          <p>Вы уверены, что хотите удалить квартиру по адресу: <strong>{apartmentToDelete?.address}</strong>?</p>
+          <p>
+            Вы уверены, что хотите удалить квартиру по адресу:{" "}
+            <strong>{apartmentToDelete?.address}</strong>?
+          </p>
           <p>Это действие нельзя отменить.</p>
         </Modal.Body>
         <Modal.Footer>

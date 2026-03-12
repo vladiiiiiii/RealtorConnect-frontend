@@ -32,31 +32,10 @@ import "./App.css";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 
-const Filters = () => (
-  <div className="container my-5">
-    <h1>Фильтры</h1>
-    <p>Страница фильтров в разработке...</p>
-  </div>
-);
-
 const Settings = () => (
   <div className="container my-5">
     <h1>Настройки</h1>
     <p>Страница настроек в разработке...</p>
-  </div>
-);
-
-const AddApartment = () => (
-  <div className="container my-5">
-    <h1>Добавить квартиру</h1>
-    <p>Страница добавления квартиры в разработке...</p>
-  </div>
-);
-
-const EditApartment = () => (
-  <div className="container my-5">
-    <h1>Изменить квартиру</h1>
-    <p>Страница изменения квартиры в разработке...</p>
   </div>
 );
 
@@ -80,42 +59,29 @@ function App() {
           />
 
           <Routes>
-            {/* HOME */}
             <Route path="/" element={<Home />} />
 
-            {/* AUTH / ADMIN */}
             <Route path="/admin-login" element={<AdminLogin />} />
 
-            {/* APARTMENTS */}
             <Route path="/apartments" element={<Apartments />} />
             <Route path="/apartments/:id" element={<ApartmentDetails />} />
-            <Route path="/add-apartment" element={<AddApartment />} />
-            <Route path="/edit-apartment" element={<EditApartment />} />
             <Route path="/my-apartments" element={<MyApartments />} />
             <Route path="/favorites" element={<Favorites />} />
             <Route path="/viewed-apartments" element={<ViewedApartments />} />
 
-            {/* PROFILE */}
             <Route path="/profile" element={<Profile />} />
-
-            {/* PUBLIC PROFILE */}
             <Route path="/public/:type/:id" element={<PublicProfile />} />
 
-            {/* CLIENTS */}
             <Route path="/my-clients" element={<MyClients />} />
 
-            {/* OTHER */}
-            <Route path="/filters" element={<Filters />} />
             <Route path="/settings" element={<Settings />} />
 
-            {/* ADMIN PAGES */}
             <Route path="/admin/realtors" element={<AdminRealtors />} />
             <Route path="/admin/groups" element={<AdminGroups />} />
             <Route path="/admin/join-requests" element={<AdminJoinRequests />} />
             <Route path="/admin/apartments" element={<AdminApartments />} />
             <Route path="/admin/reviews" element={<AdminReviews />} />
 
-            {/* REALTOR PAGES */}
             <Route path="/realtor/groups" element={<RealtorGroups />} />
             <Route
               path="/realtor/group-apartments"

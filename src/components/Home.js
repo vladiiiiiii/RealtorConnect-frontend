@@ -20,12 +20,16 @@ const Home = () => {
     statusId: "1",
     floor: "",
     housingType: "Новостройка",
+    regionId: "",
   });
   const [photo, setPhoto] = useState(null);
   const [refreshApartments, setRefreshApartments] = useState(false);
 
   const [statuses, setStatuses] = useState([]);
   const [statusError, setStatusError] = useState(null);
+
+  const [regions, setRegions] = useState([]);
+  const [regionsError, setRegionsError] = useState(null);
 
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [filterError, setFilterError] = useState(null);
@@ -37,28 +41,42 @@ const Home = () => {
     rooms: "",
     floor: "",
     housingType: "",
+    regionId: "",
   });
   const [filteredApartments, setFilteredApartments] = useState(null);
 
   const housingTypes = ["Новостройка", "Вторичное", "Нежилое_помещение"];
 
   useEffect(() => {
-    const fetchStatuses = async () => {
+    const fetchInitialData = async () => {
       try {
-        const response = await axios.get("http://localhost:5000/api/apartments/statuses");
-        if (Array.isArray(response.data) && response.data.length > 0) {
-          setStatuses(response.data);
+        const [statusesRes, regionsRes] = await Promise.all([
+          axios.get("http://localhost:5000/api/apartments/statuses"),
+          axios.get("http://localhost:5000/api/apartments/regions"),
+        ]);
+
+        if (Array.isArray(statusesRes.data) && statusesRes.data.length > 0) {
+          setStatuses(statusesRes.data);
         } else {
           throw new Error("Statuses data is not an array or is empty");
         }
+
+        const regionsData = regionsRes.data?.$values || regionsRes.data || [];
+        if (Array.isArray(regionsData)) {
+          setRegions(regionsData);
+        } else {
+          throw new Error("Regions data is not an array");
+        }
       } catch (err) {
-        console.error("Error fetching statuses:", err);
+        console.error("Error fetching initial data:", err);
         setStatusError("Не удалось загрузить статусы. Попробуйте позже.");
+        setRegionsError("Не удалось загрузить регионы. Попробуйте позже.");
         setStatuses([]);
+        setRegions([]);
       }
     };
 
-    fetchStatuses();
+    fetchInitialData();
   }, []);
 
   const handleShowAddModal = () => setShowAddModal(true);
@@ -75,6 +93,7 @@ const Home = () => {
       statusId: "1",
       floor: "",
       housingType: "Новостройка",
+      regionId: "",
     });
     setPhoto(null);
   };
@@ -92,6 +111,7 @@ const Home = () => {
       rooms: "",
       floor: "",
       housingType: "",
+      regionId: "",
     });
   };
 
@@ -118,9 +138,10 @@ const Home = () => {
       !addFormData.rooms ||
       !addFormData.area ||
       !addFormData.price ||
-      !addFormData.housingType
+      !addFormData.housingType ||
+      !addFormData.regionId
     ) {
-      setAddError("Пожалуйста, заполните все обязательные поля");
+      setAddError("Пожалуйста, заполните все обязательные поля, включая регион");
       return;
     }
 
@@ -149,6 +170,11 @@ const Home = () => {
       return;
     }
 
+    if (isNaN(parseInt(addFormData.regionId, 10))) {
+      setAddError("Пожалуйста, выберите регион");
+      return;
+    }
+
     const token = localStorage.getItem("token");
     if (!token) {
       setAddError("Вы не авторизованы. Пожалуйста, войдите в систему.");
@@ -165,6 +191,7 @@ const Home = () => {
         statusId: parseInt(addFormData.statusId, 10),
         floor: parseInt(addFormData.floor, 10) || 0,
         housingType: addFormData.housingType,
+        regionId: parseInt(addFormData.regionId, 10),
       };
 
       const response = await axios.post(
@@ -251,6 +278,7 @@ const Home = () => {
       if (filterFormData.rooms) params.append("rooms", filterFormData.rooms);
       if (filterFormData.floor) params.append("floor", filterFormData.floor);
       if (filterFormData.housingType) params.append("housingType", filterFormData.housingType);
+      if (filterFormData.regionId) params.append("regionId", filterFormData.regionId);
 
       const response = await axios.get(
         `http://localhost:5000/api/apartments/filter?${params.toString()}`
@@ -273,6 +301,7 @@ const Home = () => {
       rooms: "",
       floor: "",
       housingType: "",
+      regionId: "",
     });
     setFilteredApartments(null);
     handleCloseFilterModal();
@@ -387,8 +416,26 @@ const Home = () => {
         <Modal.Body>
           {addError && <Alert variant="danger">{addError}</Alert>}
           {statusError && <Alert variant="danger">{statusError}</Alert>}
+          {regionsError && <Alert variant="danger">{regionsError}</Alert>}
 
           <Form onSubmit={handleAddSubmit}>
+            <Form.Group className="mb-3" controlId="formRegionId">
+              <Form.Label>Регион *</Form.Label>
+              <Form.Select
+                name="regionId"
+                value={addFormData.regionId}
+                onChange={handleAddInputChange}
+                required
+              >
+                <option value="">Выберите регион</option>
+                {regions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="formAddress">
               <Form.Label>Адрес *</Form.Label>
               <Form.Control
@@ -515,7 +562,11 @@ const Home = () => {
               />
             </Form.Group>
 
-            <Button variant="primary" type="submit" disabled={statuses.length === 0}>
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={statuses.length === 0 || regions.length === 0}
+            >
               Добавить
             </Button>
           </Form>
@@ -528,8 +579,25 @@ const Home = () => {
         </Modal.Header>
         <Modal.Body>
           {filterError && <Alert variant="danger">{filterError}</Alert>}
+          {regionsError && <Alert variant="danger">{regionsError}</Alert>}
 
           <Form onSubmit={handleFilterSubmit}>
+            <Form.Group className="mb-3" controlId="formRegionFilter">
+              <Form.Label>Регион</Form.Label>
+              <Form.Select
+                name="regionId"
+                value={filterFormData.regionId}
+                onChange={handleFilterInputChange}
+              >
+                <option value="">Все регионы</option>
+                {regions.map((region) => (
+                  <option key={region.id} value={region.id}>
+                    {region.name}
+                  </option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+
             <Form.Group className="mb-3" controlId="formMinPrice">
               <Form.Label>Минимальная цена (₽)</Form.Label>
               <Form.Control
@@ -563,7 +631,7 @@ const Home = () => {
                 name="address"
                 value={filterFormData.address}
                 onChange={handleFilterInputChange}
-                placeholder="Введите часть адреса (например, Ленина)"
+                placeholder="Введите часть адреса"
               />
             </Form.Group>
 

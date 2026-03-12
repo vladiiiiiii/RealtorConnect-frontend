@@ -1,4 +1,3 @@
-// src/services/api.js
 import axios from "axios";
 
 export const API_BASE_URL =
@@ -8,7 +7,6 @@ const API = axios.create({
   baseURL: `${API_BASE_URL}/api`,
 });
 
-// Автоматически подставляем JWT из localStorage
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
@@ -74,11 +72,32 @@ export const getMyApartments = () =>
 export const getStatuses = () =>
   API.get("/Apartments/statuses");
 
+export const getRegions = () =>
+  API.get("/Apartments/regions");
+
+export const getFilteredApartments = (filters = {}) => {
+  const params = {};
+
+  if (filters.minPrice) params.minPrice = filters.minPrice;
+  if (filters.maxPrice) params.maxPrice = filters.maxPrice;
+  if (filters.address) params.address = filters.address;
+  if (filters.area) params.area = filters.area;
+  if (filters.rooms) params.rooms = filters.rooms;
+  if (filters.floor) params.floor = filters.floor;
+  if (filters.housingType) params.housingType = filters.housingType;
+  if (filters.regionId) params.regionId = filters.regionId;
+
+  return API.get("/Apartments/filter", { params });
+};
+
 export const addApartment = (apartment) =>
   API.post("/Apartments", apartment);
 
 export const updateApartment = (id, apartment) =>
   API.put(`/Apartments/${id}`, apartment);
+
+export const deleteApartment = (id) =>
+  API.delete(`/Apartments/${id}`);
 
 export const uploadApartmentPhoto = (id, formData) =>
   API.post(`/Apartments/${id}/upload-photo`, formData, {
@@ -103,38 +122,27 @@ export const getMyFavorites = (clientId) =>
 // --------------------
 // CLIENTS (REALTOR)
 // --------------------
-
-// Получить всех клиентов риэлтора
 export const getMyClients = (page = 1, pageSize = 10) =>
   API.get(`/Clients/my-clients?page=${page}&pageSize=${pageSize}`);
 
-// Проверить email клиента
 export const checkClientEmail = (email) =>
   API.get(`/Clients/check-email?email=${encodeURIComponent(email)}`);
 
-// Добавить клиента риэлтором
-// registerInSystem = true  -> зарегистрировать в системе
-// registerInSystem = false -> добавить только в базу клиентов
 export const createClientByRealtor = (payload) =>
   API.post("/Clients", payload);
 
-// Убрать клиента из списка риэлтора
 export const removeClientFromRealtorList = (clientId) =>
   API.delete(`/Clients/${clientId}/remove-from-realtor`);
 
-// Оставляю старое имя для совместимости
 export const removeClientFromRealtor = (clientId) =>
   API.delete(`/Clients/${clientId}/remove-from-realtor`);
 
-// Удалить клиента из базы клиентов
 export const deleteClientFromDatabase = (clientId) =>
   API.delete(`/Clients/${clientId}`);
 
-// Старое имя оставлено для совместимости
 export const deleteClientCompletely = (clientId) =>
   API.delete(`/Clients/${clientId}`);
 
-// Открыть профиль клиента для риэлтора
 export const getClientProfileForRealtor = (clientId) =>
   API.get(`/Clients/${clientId}/profile-for-realtor`);
 
@@ -150,16 +158,12 @@ export const getViewedApartmentIds = () =>
 // --------------------
 // REVIEWS (PUBLIC + CREATE)
 // --------------------
-
-// GET /api/reviews/client/12  или /api/reviews/realtor/5
 export const getApprovedReviews = (targetType, targetId) =>
   API.get(`/reviews/${targetType}/${targetId}`);
 
-// GET /api/reviews/client/12/summary
 export const getReviewsSummary = (targetType, targetId) =>
   API.get(`/reviews/${targetType}/${targetId}/summary`);
 
-// POST /api/reviews
 export const createReview = (payload) =>
   API.post("/reviews", payload);
 
@@ -175,8 +179,6 @@ export const deleteReview = (reviewId) =>
 // --------------------
 // ADMIN
 // --------------------
-
-// groups
 export const adminCreateGroup = (payload) =>
   API.post("/Admin/groups", payload);
 
@@ -195,7 +197,6 @@ export const adminRemoveRealtorFromGroup = (groupId, realtorId) =>
 export const adminGetRealtorsInGroup = (groupId) =>
   API.get(`/Admin/groups/${groupId}/realtors`);
 
-// join requests
 export const adminGetJoinRequests = () =>
   API.get("/Admin/join-requests");
 
@@ -205,11 +206,9 @@ export const adminApproveJoinRequest = (requestId) =>
 export const adminRejectJoinRequest = (requestId) =>
   API.post(`/Admin/join-requests/${requestId}/reject`, {});
 
-// users
 export const adminGetUsers = () =>
   API.get("/Admin/users");
 
-// apartments
 export const adminGetAllApartments = () =>
   API.get("/Admin/apartments");
 
