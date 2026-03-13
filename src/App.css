@@ -469,3 +469,254 @@ body {
     width: 100%;
   }
 }
+
+/* =========================
+   КРАСИВЫЕ КОМПАКТНЫЕ МОДАЛКИ
+   ========================= */
+
+.compact-modal .modal-dialog {
+  max-width: 640px;
+}
+
+.small-modal .modal-dialog {
+  max-width: 500px;
+}
+
+.password-modal .modal-dialog {
+  max-width: 560px;
+}
+
+.compact-modal .modal-content,
+.small-modal .modal-content,
+.password-modal .modal-content {
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.16);
+}
+
+.compact-modal .modal-header,
+.small-modal .modal-header,
+.password-modal .modal-header {
+  padding: 18px 22px 14px;
+  border-bottom: 1px solid #ececec;
+  background: linear-gradient(180deg, #ffffff 0%, #fcfcfc 100%);
+}
+
+.compact-modal .modal-title,
+.small-modal .modal-title,
+.password-modal .modal-title {
+  font-family: 'Merriweather', serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #2f2f39;
+}
+
+.compact-modal .modal-body,
+.small-modal .modal-body,
+.password-modal .modal-body {
+  padding: 20px 22px 22px;
+  background: #ffffff;
+  max-height: 75vh;
+  overflow-y: auto;
+}
+
+.compact-modal .modal-footer,
+.small-modal .modal-footer,
+.password-modal .modal-footer {
+  padding: 16px 22px 20px;
+  border-top: 1px solid #ececec;
+  background: #fff;
+}
+
+.modal-input,
+.modal-select,
+.compact-modal .form-control,
+.compact-modal .form-select,
+.small-modal .form-control,
+.small-modal .form-select,
+.password-modal .form-control,
+.password-modal .form-select {
+  min-height: 46px;
+  border-radius: 12px !important;
+  border: 1px solid #d8dbe3 !important;
+  font-size: 15px;
+  padding: 10px 14px;
+  box-shadow: none !important;
+  transition: all 0.2s ease;
+}
+
+.compact-modal textarea.form-control,
+.small-modal textarea.form-control,
+.password-modal textarea.form-control {
+  min-height: 110px;
+  resize: vertical;
+}
+
+.modal-input:focus,
+.modal-select:focus,
+.compact-modal .form-control:focus,
+.compact-modal .form-select:focus,
+.small-modal .form-control:focus,
+.small-modal .form-select:focus,
+.password-modal .form-control:focus,
+.password-modal .form-select:focus {
+  border-color: #8a2be2 !important;
+  box-shadow: 0 0 0 0.2rem rgba(138, 43, 226, 0.14) !important;
+}
+
+.compact-modal .form-label,
+.small-modal .form-label,
+.password-modal .form-label {
+  font-weight: 600;
+  color: #3b3f4a;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.modal-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: #7a7f8c;
+  line-height: 1.4;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.modal-actions .btn {
+  min-width: 140px;
+  min-height: 44px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 10px 16px;
+}
+
+.compact-modal .btn-primary,
+.small-modal .btn-primary,
+.password-modal .btn-primary {
+  background: #6f5ef7;
+  border: none;
+}
+
+.compact-modal .btn-primary:hover,
+.small-modal .btn-primary:hover,
+.password-modal .btn-primary:hover {
+  background: #5d4ee0;
+}
+
+.compact-modal .btn-outline-secondary,
+.small-modal .btn-outline-secondary,
+.password-modal .btn-outline-secondary {
+  border-color: #ced3dd;
+  color: #4a5160;
+}
+
+.compact-modal .btn-outline-secondary:hover,
+.small-modal .btn-outline-secondary:hover,
+.password-modal .btn-outline-secondary:hover {
+  background: #f3f4f7;
+  color: #252932;
+  border-color: #c8cdd8;
+}
+
+.compact-modal .alert,
+.small-modal .alert,
+.password-modal .alert {
+  border-radius: 12px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.compact-modal .btn-close,
+.small-modal .btn-close,
+.password-modal .btn-close {
+  box-shadow: none !important;
+}
+
+.custom-delete-modal .modal-dialog {
+  max-width: 460px;
+}
+
+.custom-delete-modal .modal-content {
+  border: none;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.16);
+}
+
+.custom-delete-modal .modal-header {
+  border-bottom: 1px solid #ececec;
+  padding: 18px 22px 14px;
+}
+
+.custom-delete-modal .modal-body {
+  padding: 20px 22px;
+  text-align: center;
+}
+
+.custom-delete-modal .modal-footer {
+  border-top: 1px solid #ececec;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 22px 20px;
+}
+
+.custom-delete-modal .btn {
+  min-width: 130px;
+  border-radius: 12px;
+  font-weight: 600;
+  min-height: 42px;
+}
+
+/* чтобы модалки не были "во весь экран" из-за старых глобальных стилей */
+.modal-body {
+  overflow-wrap: break-word;
+}
+
+/* адаптив */
+@media (max-width: 768px) {
+  .compact-modal .modal-dialog,
+  .small-modal .modal-dialog,
+  .password-modal .modal-dialog,
+  .custom-delete-modal .modal-dialog {
+    max-width: calc(100% - 20px);
+    margin: 10px auto;
+  }
+
+  .compact-modal .modal-body,
+  .small-modal .modal-body,
+  .password-modal .modal-body {
+    padding: 16px;
+    max-height: 80vh;
+  }
+
+  .compact-modal .modal-header,
+  .small-modal .modal-header,
+  .password-modal .modal-header,
+  .custom-delete-modal .modal-header {
+    padding: 16px;
+  }
+
+  .compact-modal .modal-footer,
+  .small-modal .modal-footer,
+  .password-modal .modal-footer,
+  .custom-delete-modal .modal-footer {
+    padding: 16px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
+  }
+}

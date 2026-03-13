@@ -1,14 +1,51 @@
-import React, { useState, useEffect, useContext } from "react";
-import { Image } from "react-bootstrap";
+import React, { useState, useEffect, useContext, useMemo } from "react";
+import { Image, Container, Row, Col, Button, Alert, Spinner } from "react-bootstrap";
 import { useParams, useNavigate, Link } from "react-router-dom";
-import { Container, Row, Col, Button, Alert } from "react-bootstrap";
 import { AuthContext } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext.js";
-import { FaHeart, FaRegHeart, FaArrowLeft } from "react-icons/fa";
+import {
+  FaHeart,
+  FaRegHeart,
+  FaArrowLeft,
+  FaMapMarkerAlt,
+} from "react-icons/fa";
 import { toast } from "react-toastify";
 import axios from "axios";
 
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Popup,
+  Tooltip,
+} from "react-leaflet";
+import "leaflet/dist/leaflet.css";
+import L from "leaflet";
+
+import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
+import markerIcon from "leaflet/dist/images/marker-icon.png";
+import markerShadow from "leaflet/dist/images/marker-shadow.png";
+
 import { addApartmentView, API_BASE_URL } from "../services/api";
+
+const FALLBACK_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">
+      <rect width="100%" height="100%" fill="#e5e7eb"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+            font-family="Arial" font-size="24" fill="#6b7280">
+        Нет фото
+      </text>
+    </svg>
+  `);
+
+delete L.Icon.Default.prototype._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: markerIcon2x,
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+});
 
 const ApartmentDetails = () => {
   const { id } = useParams();
@@ -18,6 +55,7 @@ const ApartmentDetails = () => {
 
   const [apartment, setApartment] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [mapTilesError, setMapTilesError] = useState(false);
   const [error, setError] = useState(null);
   const [isFavorite, setIsFavorite] = useState(false);
 
@@ -39,7 +77,11 @@ const ApartmentDetails = () => {
   useEffect(() => {
     const fetchApartment = async () => {
       try {
+        setLoading(true);
+        setError(null);
+
         const response = await axios.get(`${API_BASE_URL}/api/apartments/${id}`);
+
         if (response.data) {
           setApartment(response.data);
         } else {
@@ -59,7 +101,10 @@ const ApartmentDetails = () => {
   useEffect(() => {
     if (user && user.role === "Client" && apartment && !isOwnApartment()) {
       addApartmentView(id).catch((err) => {
-        console.log("View history error (ignored):", err?.response?.data || err.message);
+        console.log(
+          "View history error (ignored):",
+          err?.response?.data || err.message
+        );
       });
     }
   }, [id, user, apartment]);
@@ -96,25 +141,39 @@ const ApartmentDetails = () => {
       return;
     }
 
-    if (user.role === "Realtor" && user.id === apartment.realtorId) {
+    if (
+      user.role === "Realtor" &&
+      Number(user.id) === Number(apartment.realtorId)
+    ) {
       toast.info("Вы не можете отправить сообщение самому себе.", {
         position: "top-right",
       });
       return;
     }
 
-    if (user.role === "Client" && user.id === apartment.clientId) {
+    if (
+      user.role === "Client" &&
+      Number(user.id) === Number(apartment.clientId)
+    ) {
       toast.info("Вы не можете отправить сообщение самому себе.", {
         position: "top-right",
       });
       return;
     }
 
-    const receiverId = apartment.realtorId ? apartment.realtorId : apartment.clientId;
+    const receiverId = apartment.realtorId
+      ? apartment.realtorId
+      : apartment.clientId;
+
     const receiverType = apartment.realtorId ? "Realtor" : "Client";
+
     const receiverName = apartment.realtorId
-      ? `${apartment.realtor?.firstName || "Неизвестный"} ${apartment.realtor?.lastName || ""}`.trim()
-      : `${apartment.client?.firstName || "Неизвестный"} ${apartment.client?.lastName || ""}`.trim();
+      ? `${apartment.realtor?.firstName || "Неизвестный"} ${
+          apartment.realtor?.lastName || ""
+        }`.trim()
+      : `${apartment.client?.firstName || "Неизвестный"} ${
+          apartment.client?.lastName || ""
+        }`.trim();
 
     if (!receiverId || !receiverName || !receiverType) {
       toast.error("Некорректные данные для создания чата.", {
@@ -134,9 +193,12 @@ const ApartmentDetails = () => {
 
   const toggleFavorite = async () => {
     if (!user || user.role !== "Client") {
-      toast.error("Пожалуйста, войдите как клиент, чтобы добавить квартиру в избранное.", {
-        position: "top-right",
-      });
+      toast.error(
+        "Пожалуйста, войдите как клиент, чтобы добавить квартиру в избранное.",
+        {
+          position: "top-right",
+        }
+      );
       return;
     }
 
@@ -149,12 +211,17 @@ const ApartmentDetails = () => {
 
     try {
       if (isFavorite) {
-        await axios.delete(`${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`, {
-          headers: {
-            Authorization: `Bearer ${user.token}`,
-          },
-        });
+        await axios.delete(
+          `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${user.token}`,
+            },
+          }
+        );
+
         setIsFavorite(false);
+
         toast.success("Квартира удалена из избранного!", {
           position: "top-right",
         });
@@ -168,7 +235,9 @@ const ApartmentDetails = () => {
             },
           }
         );
+
         setIsFavorite(true);
+
         toast.success("Квартира добавлена в избранное!", {
           position: "top-right",
         });
@@ -177,9 +246,7 @@ const ApartmentDetails = () => {
       console.error("Error toggling favorite:", err);
 
       const serverMessage =
-        err?.response?.data?.message ||
-        err?.response?.data?.Message ||
-        "";
+        err?.response?.data?.message || err?.response?.data?.Message || "";
 
       if (
         typeof serverMessage === "string" &&
@@ -194,10 +261,91 @@ const ApartmentDetails = () => {
     }
   };
 
+  const ownerLink = useMemo(() => {
+    if (!apartment) return null;
+    return apartment.realtorId
+      ? `/public/realtor/${apartment.realtorId}`
+      : apartment.clientId
+      ? `/public/client/${apartment.clientId}`
+      : null;
+  }, [apartment]);
+
+  const ownerName = useMemo(() => {
+    if (!apartment) return "";
+
+    return apartment.realtorId
+      ? `${apartment.realtor?.firstName || "Неизвестный"} ${
+          apartment.realtor?.lastName || ""
+        }`.trim()
+      : apartment.clientId
+      ? `${apartment.client?.firstName || "Неизвестный"} ${
+          apartment.client?.lastName || ""
+        }`.trim()
+      : "Контактное лицо не указано";
+  }, [apartment]);
+
+  const ownerPhone = useMemo(() => {
+    if (!apartment) return "—";
+
+    return apartment.realtorId
+      ? apartment.realtor?.phone || "Не указан"
+      : apartment.clientId
+      ? apartment.client?.phone || "Не указан"
+      : "—";
+  }, [apartment]);
+
+  const ownerAvatarSrc = useMemo(() => {
+    if (!apartment) return FALLBACK_IMAGE;
+
+    const ownerPhoto = apartment.realtorId
+      ? apartment.realtor?.photoUrl
+      : apartment.clientId
+      ? apartment.client?.photoUrl
+      : null;
+
+    return ownerPhoto ? `${API_BASE_URL}${ownerPhoto}` : FALLBACK_IMAGE;
+  }, [apartment]);
+
+const lat = apartment?.latitude !== null && apartment?.latitude !== undefined 
+    ? Number(apartment.latitude) 
+    : null;
+const lon = apartment?.longitude !== null && apartment?.longitude !== undefined 
+    ? Number(apartment.longitude) 
+    : null;
+
+const hasCoordinates = lat !== null && lon !== null && 
+                      !isNaN(lat) && !isNaN(lon) &&
+                      Number.isFinite(lat) && Number.isFinite(lon) && 
+                      lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+
+  const mapPosition = hasCoordinates ? [lat, lon] : null;
+
+  const mapLabelText = [apartment?.region?.name, apartment?.address]
+    .filter(Boolean)
+    .join(", ");
+
+  const osmSearchText = (() => {
+    const raw = String(apartment?.address || "")
+      .replace(/\bг\.\s*/gi, "")
+      .replace(/\bгород\s+/gi, "")
+      .replace(/\bул\.\s*/gi, "")
+      .replace(/\bулица\s+/gi, "")
+      .replace(/\bд\.\s*/gi, "")
+      .trim();
+
+    if (/челябинск/i.test(raw)) return raw;
+    return `Челябинск, ${raw}`;
+  })();
+
+  const osmUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
+    osmSearchText
+  )}`;
+
   if (loading) {
     return (
       <Container className="my-5 text-center">
-        <p className="text-muted">Загрузка...</p>
+        <Spinner animation="border" role="status" />
+        <p className="text-muted mt-3">Загрузка...</p>
       </Container>
     );
   }
@@ -209,34 +357,6 @@ const ApartmentDetails = () => {
       </Container>
     );
   }
-
-  const ownerLink = apartment.realtorId
-    ? `/public/realtor/${apartment.realtorId}`
-    : apartment.clientId
-    ? `/public/client/${apartment.clientId}`
-    : null;
-
-  const ownerName = apartment.realtorId
-    ? `${apartment.realtor?.firstName || "Неизвестный"} ${apartment.realtor?.lastName || ""}`.trim()
-    : apartment.clientId
-    ? `${apartment.client?.firstName || "Неизвестный"} ${apartment.client?.lastName || ""}`.trim()
-    : "Контактное лицо не указано";
-
-  const ownerPhone = apartment.realtorId
-    ? apartment.realtor?.phone || "Не указан"
-    : apartment.clientId
-    ? apartment.client?.phone || "Не указан"
-    : "—";
-
-  const ownerPhoto = apartment.realtorId
-    ? apartment.realtor?.photoUrl
-    : apartment.clientId
-    ? apartment.client?.photoUrl
-    : null;
-
-  const ownerAvatarSrc = ownerPhoto
-    ? `${API_BASE_URL}${ownerPhoto}`
-    : "https://via.placeholder.com/64?text=User";
 
   return (
     <Container className="my-5">
@@ -255,17 +375,24 @@ const ApartmentDetails = () => {
             src={
               apartment.photoUrl
                 ? `${API_BASE_URL}${apartment.photoUrl}`
-                : "https://via.placeholder.com/600x400?text=Нет+фото"
+                : FALLBACK_IMAGE
             }
             alt={apartment.address}
             className="apartment-image"
+            onError={(e) => {
+              e.currentTarget.src = FALLBACK_IMAGE;
+            }}
           />
         </Col>
 
         <Col md={6} className="d-flex flex-column justify-content-between">
           <div>
-            <h1 className="apartment-title">{apartment.rooms}-комнатная квартира</h1>
-            <h2 className="apartment-price">{apartment.price.toLocaleString()} ₽</h2>
+            <h1 className="apartment-title">
+              {apartment.rooms}-комнатная квартира
+            </h1>
+            <h2 className="apartment-price">
+              {Number(apartment.price || 0).toLocaleString()} ₽
+            </h2>
             <p className="apartment-address">{apartment.address}</p>
 
             <div className="apartment-specs">
@@ -287,7 +414,7 @@ const ApartmentDetails = () => {
               </div>
               <div className="spec-item">
                 <span className="spec-label">Тип жилья:</span>
-                <span>{apartment.housingType}</span>
+                <span>{String(apartment.housingType || "").replaceAll("_", " ")}</span>
               </div>
               <div className="spec-item">
                 <span className="spec-label">Статус:</span>
@@ -303,7 +430,9 @@ const ApartmentDetails = () => {
 
             {user && user.role === "Client" && (
               <Button
-                className={`favorite-button ${isFavorite ? "favorite-active" : ""}`}
+                className={`favorite-button ${
+                  isFavorite ? "favorite-active" : ""
+                }`}
                 onClick={toggleFavorite}
               >
                 {isFavorite ? (
@@ -329,6 +458,78 @@ const ApartmentDetails = () => {
         </p>
       </div>
 
+      <div className="map-section">
+        <div className="map-header">
+          <h3 className="section-title mb-0">Расположение на карте</h3>
+          <a
+            href={osmUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="open-map-link"
+          >
+            <FaMapMarkerAlt className="me-2" />
+            Открыть в OpenStreetMap
+          </a>
+        </div>
+
+        {hasCoordinates ? (
+          <>
+            {mapTilesError && (
+              <Alert variant="warning" className="mb-3">
+                Не удалось загрузить слой карты. Метка стоит правильно, но фон карты
+                не подгрузился. Попробуйте открыть адрес кнопкой выше.
+              </Alert>
+            )}
+
+            <MapContainer
+              center={mapPosition}
+              zoom={16}
+              scrollWheelZoom={true}
+              className="leaflet-map"
+              whenReady={(e) => {
+                e.target.attributionControl.setPrefix("");
+              }}
+            >
+              <TileLayer
+                attribution="&copy; OpenStreetMap contributors"
+                url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+                eventHandlers={{
+                  tileerror: (e) => {
+                    console.error("OSM tile load error:", e);
+                    setMapTilesError(true);
+                  },
+                  tileload: () => {
+                    setMapTilesError(false);
+                  },
+                }}
+              />
+
+              <Marker position={mapPosition}>
+                <Tooltip permanent direction="top" offset={[0, -12]}>
+                  {mapLabelText}
+                </Tooltip>
+                <Popup>{mapLabelText}</Popup>
+              </Marker>
+            </MapContainer>
+
+            <div
+              style={{
+                marginTop: "10px",
+                color: "#6b7280",
+                fontSize: "14px",
+              }}
+            >
+              Координаты: {lat}, {lon}
+            </div>
+          </>
+        ) : (
+          <Alert variant="secondary" className="mb-0">
+            Координаты для этой квартиры пока не определены. Можно открыть адрес
+            в OpenStreetMap по кнопке выше.
+          </Alert>
+        )}
+      </div>
+
       <div className="realtor-info">
         <h3 className="section-title">Контактное лицо</h3>
 
@@ -341,7 +542,7 @@ const ApartmentDetails = () => {
                 className="contact-avatar"
                 alt={ownerName}
                 onError={(e) => {
-                  e.currentTarget.src = "https://via.placeholder.com/64?text=User";
+                  e.currentTarget.src = FALLBACK_IMAGE;
                 }}
               />
 
@@ -364,6 +565,47 @@ const ApartmentDetails = () => {
       </div>
 
       <style jsx>{`
+        .map-section {
+          background-color: #ffffff;
+          padding: 1.5rem;
+          border-radius: 12px;
+          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+          margin-top: 2rem;
+        }
+
+        .map-header {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1rem;
+        }
+
+        .open-map-link {
+          display: inline-flex;
+          align-items: center;
+          padding: 10px 14px;
+          border-radius: 10px;
+          text-decoration: none;
+          background: #f3f4f6;
+          color: #111827;
+          font-weight: 700;
+        }
+
+        .open-map-link:hover {
+          background: #e5e7eb;
+          color: #111827;
+        }
+
+        .leaflet-map {
+          width: 100%;
+          height: 380px;
+          border-radius: 12px;
+          overflow: hidden;
+          z-index: 1;
+        }
+
         .realtor-info {
           margin-top: 2rem;
           padding: 1.5rem;
@@ -445,24 +687,6 @@ const ApartmentDetails = () => {
           background: #155fc0;
         }
 
-        @media (max-width: 576px) {
-          .contact-avito {
-            flex-direction: column;
-            align-items: stretch;
-          }
-
-          .contact-avito-btn {
-            width: 100%;
-          }
-
-          .contact-name,
-          .contact-phone {
-            max-width: 100%;
-          }
-        }
-      `}</style>
-
-      <style jsx>{`
         .apartment-image {
           width: 100%;
           max-height: 400px;
@@ -615,6 +839,25 @@ const ApartmentDetails = () => {
           .favorite-button {
             width: 100%;
             text-align: center;
+            justify-content: center;
+          }
+
+          .leaflet-map {
+            height: 300px;
+          }
+
+          .contact-avito {
+            flex-direction: column;
+            align-items: stretch;
+          }
+
+          .contact-avito-btn {
+            width: 100%;
+          }
+
+          .contact-name,
+          .contact-phone {
+            max-width: 100%;
           }
         }
       `}</style>

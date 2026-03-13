@@ -1,27 +1,94 @@
-import React, { useContext, useState, useEffect } from "react";
-import { Button, Nav, Container, Modal, Form, Alert } from "react-bootstrap";
+import React, { useContext, useState, useEffect, useMemo } from "react";
+import {
+  Button,
+  Nav,
+  Container,
+  Modal,
+  Form,
+  Alert,
+  Row,
+  Col,
+} from "react-bootstrap";
 import { Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import Apartments from "./Apartments";
 import cityscape from "../assets/city-main.svg";
 import axios from "axios";
+import { API_BASE_URL } from "../services/api";
+
+const normalizeList = (x) => {
+  if (!x) return [];
+  if (Array.isArray(x)) return x;
+  if (x.$values && Array.isArray(x.$values)) return x.$values;
+  return [];
+};
+
+const emptyAddForm = {
+  address: "",
+  rooms: "",
+  area: "",
+  price: "",
+  description: "",
+  statusId: "1",
+  floor: "",
+  housingType: "Новостройка",
+  regionId: "",
+};
+
+const emptyFilterForm = {
+  minPrice: "",
+  maxPrice: "",
+  address: "",
+  area: "",
+  rooms: "",
+  floor: "",
+  housingType: "",
+  regionId: "",
+};
+
+const normalizeAddressInput = (value) => {
+  if (!value) return "";
+
+  return value
+    .replace(/\s+/g, " ")
+    .replace(/\s*,\s*/g, ", ")
+    .trim();
+};
+
+const validateAddress = (address) => {
+  const normalized = normalizeAddressInput(address);
+
+  if (!normalized) {
+    return "Введите адрес";
+  }
+
+  if (normalized.length < 8) {
+    return "Адрес слишком короткий";
+  }
+
+  const parts = normalized
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+  if (parts.length < 3) {
+    return "Введите адрес в формате: Город, улица, дом";
+  }
+
+  const hasHouseNumber = /\d+[а-яА-Яa-zA-Z0-9/-]*$/.test(parts[parts.length - 1]);
+  if (!hasHouseNumber) {
+    return "В адресе должен быть указан номер дома";
+  }
+
+  return "";
+};
 
 const Home = () => {
   const { user } = useContext(AuthContext);
 
   const [showAddModal, setShowAddModal] = useState(false);
   const [addError, setAddError] = useState(null);
-  const [addFormData, setAddFormData] = useState({
-    address: "",
-    rooms: "",
-    area: "",
-    price: "",
-    description: "",
-    statusId: "1",
-    floor: "",
-    housingType: "Новостройка",
-    regionId: "",
-  });
+  const [addFormData, setAddFormData] = useState({ ...emptyAddForm });
   const [photo, setPhoto] = useState(null);
   const [refreshApartments, setRefreshApartments] = useState(false);
 
@@ -33,40 +100,38 @@ const Home = () => {
 
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [filterError, setFilterError] = useState(null);
-  const [filterFormData, setFilterFormData] = useState({
-    minPrice: "",
-    maxPrice: "",
-    address: "",
-    area: "",
-    rooms: "",
-    floor: "",
-    housingType: "",
-    regionId: "",
-  });
+  const [filterFormData, setFilterFormData] = useState({ ...emptyFilterForm });
   const [filteredApartments, setFilteredApartments] = useState(null);
 
-  const housingTypes = ["Новостройка", "Вторичное", "Нежилое_помещение"];
+  const housingTypes = useMemo(
+    () => ["Новостройка", "Вторичное", "Нежилое_помещение"],
+    []
+  );
 
   useEffect(() => {
     const fetchInitialData = async () => {
       try {
+        setStatusError(null);
+        setRegionsError(null);
+
         const [statusesRes, regionsRes] = await Promise.all([
-          axios.get("http://localhost:5000/api/apartments/statuses"),
-          axios.get("http://localhost:5000/api/apartments/regions"),
+          axios.get(`${API_BASE_URL}/api/apartments/statuses`),
+          axios.get(`${API_BASE_URL}/api/apartments/regions`),
         ]);
 
-        if (Array.isArray(statusesRes.data) && statusesRes.data.length > 0) {
-          setStatuses(statusesRes.data);
-        } else {
-          throw new Error("Statuses data is not an array or is empty");
+        const statusesData = normalizeList(statusesRes.data);
+        const regionsData = normalizeList(regionsRes.data);
+
+        if (!Array.isArray(statusesData) || statusesData.length === 0) {
+          throw new Error("Statuses data is empty");
         }
 
-        const regionsData = regionsRes.data?.$values || regionsRes.data || [];
-        if (Array.isArray(regionsData)) {
-          setRegions(regionsData);
-        } else {
-          throw new Error("Regions data is not an array");
+        if (!Array.isArray(regionsData)) {
+          throw new Error("Regions data is invalid");
         }
+
+        setStatuses(statusesData);
+        setRegions(regionsData);
       } catch (err) {
         console.error("Error fetching initial data:", err);
         setStatusError("Не удалось загрузить статусы. Попробуйте позже.");
@@ -84,17 +149,7 @@ const Home = () => {
   const handleCloseAddModal = () => {
     setShowAddModal(false);
     setAddError(null);
-    setAddFormData({
-      address: "",
-      rooms: "",
-      area: "",
-      price: "",
-      description: "",
-      statusId: "1",
-      floor: "",
-      housingType: "Новостройка",
-      regionId: "",
-    });
+    setAddFormData({ ...emptyAddForm });
     setPhoto(null);
   };
 
@@ -103,30 +158,29 @@ const Home = () => {
   const handleCloseFilterModal = () => {
     setShowFilterModal(false);
     setFilterError(null);
-    setFilterFormData({
-      minPrice: "",
-      maxPrice: "",
-      address: "",
-      area: "",
-      rooms: "",
-      floor: "",
-      housingType: "",
-      regionId: "",
-    });
+    setFilterFormData({ ...emptyFilterForm });
   };
 
   const handleAddInputChange = (e) => {
     const { name, value } = e.target;
-    setAddFormData({ ...addFormData, [name]: value });
+
+    setAddFormData((prev) => ({
+      ...prev,
+      [name]: name === "address" ? normalizeAddressInput(value) : value,
+    }));
   };
 
   const handleFilterInputChange = (e) => {
     const { name, value } = e.target;
-    setFilterFormData({ ...filterFormData, [name]: value });
+
+    setFilterFormData((prev) => ({
+      ...prev,
+      [name]: name === "address" ? normalizeAddressInput(value) : value,
+    }));
   };
 
   const handleFileChange = (e) => {
-    setPhoto(e.target.files[0]);
+    setPhoto(e.target.files?.[0] || null);
   };
 
   const handleAddSubmit = async (e) => {
@@ -142,6 +196,12 @@ const Home = () => {
       !addFormData.regionId
     ) {
       setAddError("Пожалуйста, заполните все обязательные поля, включая регион");
+      return;
+    }
+
+    const addressError = validateAddress(addFormData.address);
+    if (addressError) {
+      setAddError(addressError);
       return;
     }
 
@@ -183,7 +243,7 @@ const Home = () => {
 
     try {
       const apartment = {
-        address: addFormData.address,
+        address: normalizeAddressInput(addFormData.address),
         rooms: parseInt(addFormData.rooms, 10),
         area: parseFloat(addFormData.area),
         price: parseFloat(addFormData.price),
@@ -195,7 +255,7 @@ const Home = () => {
       };
 
       const response = await axios.post(
-        "http://localhost:5000/api/apartments",
+        `${API_BASE_URL}/api/apartments`,
         apartment,
         {
           headers: {
@@ -204,14 +264,14 @@ const Home = () => {
         }
       );
 
-      const newApartmentId = response.data.id;
+      const newApartmentId = response.data?.id;
 
-      if (photo) {
+      if (photo && newApartmentId) {
         const formDataPhoto = new FormData();
         formDataPhoto.append("file", photo);
 
         await axios.post(
-          `http://localhost:5000/api/apartments/${newApartmentId}/upload-photo`,
+          `${API_BASE_URL}/api/apartments/${newApartmentId}/upload-photo`,
           formDataPhoto,
           {
             headers: {
@@ -273,7 +333,8 @@ const Home = () => {
 
       if (filterFormData.minPrice) params.append("minPrice", filterFormData.minPrice);
       if (filterFormData.maxPrice) params.append("maxPrice", filterFormData.maxPrice);
-      if (filterFormData.address) params.append("address", filterFormData.address);
+      if (filterFormData.address)
+        params.append("address", normalizeAddressInput(filterFormData.address));
       if (filterFormData.area) params.append("area", filterFormData.area);
       if (filterFormData.rooms) params.append("rooms", filterFormData.rooms);
       if (filterFormData.floor) params.append("floor", filterFormData.floor);
@@ -281,10 +342,10 @@ const Home = () => {
       if (filterFormData.regionId) params.append("regionId", filterFormData.regionId);
 
       const response = await axios.get(
-        `http://localhost:5000/api/apartments/filter?${params.toString()}`
+        `${API_BASE_URL}/api/apartments/filter?${params.toString()}`
       );
 
-      setFilteredApartments(response.data.$values || response.data);
+      setFilteredApartments(normalizeList(response.data));
       handleCloseFilterModal();
     } catch (err) {
       console.error("Error filtering apartments:", err);
@@ -293,16 +354,7 @@ const Home = () => {
   };
 
   const handleResetFilters = () => {
-    setFilterFormData({
-      minPrice: "",
-      maxPrice: "",
-      address: "",
-      area: "",
-      rooms: "",
-      floor: "",
-      housingType: "",
-      regionId: "",
-    });
+    setFilterFormData({ ...emptyFilterForm });
     setFilteredApartments(null);
     handleCloseFilterModal();
   };
@@ -409,7 +461,12 @@ const Home = () => {
         </Nav>
       </Container>
 
-      <Modal show={showAddModal} onHide={handleCloseAddModal}>
+      <Modal
+        show={showAddModal}
+        onHide={handleCloseAddModal}
+        centered
+        dialogClassName="compact-modal"
+      >
         <Modal.Header closeButton>
           <Modal.Title>Добавить квартиру</Modal.Title>
         </Modal.Header>
@@ -443,64 +500,80 @@ const Home = () => {
                 name="address"
                 value={addFormData.address}
                 onChange={handleAddInputChange}
-                placeholder="Введите адрес"
+                placeholder="Например: Челябинск, Университетская набережная, 99"
+                maxLength={120}
                 required
               />
+              <Form.Text className="text-muted">
+                Формат: Город, улица, дом
+              </Form.Text>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formRooms">
-              <Form.Label>Количество комнат *</Form.Label>
-              <Form.Control
-                type="number"
-                name="rooms"
-                value={addFormData.rooms}
-                onChange={handleAddInputChange}
-                placeholder="Введите количество комнат"
-                min="1"
-                required
-              />
-            </Form.Group>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formRooms">
+                  <Form.Label>Количество комнат *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="rooms"
+                    value={addFormData.rooms}
+                    onChange={handleAddInputChange}
+                    placeholder="Например: 2"
+                    min="1"
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-            <Form.Group className="mb-3" controlId="formArea">
-              <Form.Label>Площадь (м²) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.1"
-                name="area"
-                value={addFormData.area}
-                onChange={handleAddInputChange}
-                placeholder="Введите площадь"
-                min="0"
-                required
-              />
-            </Form.Group>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formFloor">
+                  <Form.Label>Этаж *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="floor"
+                    value={addFormData.floor}
+                    onChange={handleAddInputChange}
+                    placeholder="Например: 5"
+                    min="0"
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
-            <Form.Group className="mb-3" controlId="formPrice">
-              <Form.Label>Цена (₽) *</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                name="price"
-                value={addFormData.price}
-                onChange={handleAddInputChange}
-                placeholder="Введите цену"
-                min="1"
-                required
-              />
-            </Form.Group>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formArea">
+                  <Form.Label>Площадь (м²) *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.1"
+                    name="area"
+                    value={addFormData.area}
+                    onChange={handleAddInputChange}
+                    placeholder="Например: 56.4"
+                    min="0"
+                    required
+                  />
+                </Form.Group>
+              </Col>
 
-            <Form.Group className="mb-3" controlId="formFloor">
-              <Form.Label>Этаж *</Form.Label>
-              <Form.Control
-                type="number"
-                name="floor"
-                value={addFormData.floor}
-                onChange={handleAddInputChange}
-                placeholder="Введите этаж"
-                min="0"
-                required
-              />
-            </Form.Group>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formPrice">
+                  <Form.Label>Цена (₽) *</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="price"
+                    value={addFormData.price}
+                    onChange={handleAddInputChange}
+                    placeholder="Например: 4500000"
+                    min="1"
+                    required
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
             <Form.Group className="mb-3" controlId="formHousingType">
               <Form.Label>Тип жилья *</Form.Label>
@@ -527,7 +600,7 @@ const Home = () => {
                 name="description"
                 value={addFormData.description}
                 onChange={handleAddInputChange}
-                placeholder="Введите описание (опционально)"
+                placeholder="Введите описание квартиры"
               />
             </Form.Group>
 
@@ -552,7 +625,7 @@ const Home = () => {
               </Form.Select>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formPhoto">
+            <Form.Group className="mb-4" controlId="formPhoto">
               <Form.Label>Фотография</Form.Label>
               <Form.Control
                 type="file"
@@ -562,18 +635,28 @@ const Home = () => {
               />
             </Form.Group>
 
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={statuses.length === 0 || regions.length === 0}
-            >
-              Добавить
-            </Button>
+            <div className="modal-actions">
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={statuses.length === 0 || regions.length === 0}
+              >
+                Добавить
+              </Button>
+              <Button variant="outline-secondary" onClick={handleCloseAddModal}>
+                Отмена
+              </Button>
+            </div>
           </Form>
         </Modal.Body>
       </Modal>
 
-      <Modal show={showFilterModal} onHide={handleCloseFilterModal}>
+      <Modal
+        show={showFilterModal}
+        onHide={handleCloseFilterModal}
+        centered
+        dialogClassName="filter-modal"
+      >
         <Modal.Header closeButton>
           <Modal.Title>Фильтры</Modal.Title>
         </Modal.Header>
@@ -598,81 +681,95 @@ const Home = () => {
               </Form.Select>
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formMinPrice">
-              <Form.Label>Минимальная цена (₽)</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                name="minPrice"
-                value={filterFormData.minPrice}
-                onChange={handleFilterInputChange}
-                placeholder="Введите минимальную цену"
-                min="1"
-              />
-            </Form.Group>
+            <Row>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formMinPrice">
+                  <Form.Label>Минимальная цена (₽)</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="minPrice"
+                    value={filterFormData.minPrice}
+                    onChange={handleFilterInputChange}
+                    placeholder="От"
+                    min="1"
+                  />
+                </Form.Group>
+              </Col>
 
-            <Form.Group className="mb-3" controlId="formMaxPrice">
-              <Form.Label>Максимальная цена (₽)</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                name="maxPrice"
-                value={filterFormData.maxPrice}
-                onChange={handleFilterInputChange}
-                placeholder="Введите максимальную цену"
-                min="1"
-              />
-            </Form.Group>
+              <Col md={6}>
+                <Form.Group className="mb-3" controlId="formMaxPrice">
+                  <Form.Label>Максимальная цена (₽)</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.01"
+                    name="maxPrice"
+                    value={filterFormData.maxPrice}
+                    onChange={handleFilterInputChange}
+                    placeholder="До"
+                    min="1"
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
-            <Form.Group className="mb-3" controlId="formAddress">
+            <Form.Group className="mb-3" controlId="formAddressFilter">
               <Form.Label>Адрес</Form.Label>
               <Form.Control
                 type="text"
                 name="address"
                 value={filterFormData.address}
                 onChange={handleFilterInputChange}
-                placeholder="Введите часть адреса"
+                placeholder="Например: Челябинск, Университетская"
               />
             </Form.Group>
 
-            <Form.Group className="mb-3" controlId="formArea">
-              <Form.Label>Площадь (м²)</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.1"
-                name="area"
-                value={filterFormData.area}
-                onChange={handleFilterInputChange}
-                placeholder="Введите площадь"
-                min="0"
-              />
-            </Form.Group>
+            <Row>
+              <Col md={4}>
+                <Form.Group className="mb-3" controlId="formArea">
+                  <Form.Label>Площадь (м²)</Form.Label>
+                  <Form.Control
+                    type="number"
+                    step="0.1"
+                    name="area"
+                    value={filterFormData.area}
+                    onChange={handleFilterInputChange}
+                    placeholder="Площадь"
+                    min="0"
+                  />
+                </Form.Group>
+              </Col>
 
-            <Form.Group className="mb-3" controlId="formRooms">
-              <Form.Label>Количество комнат</Form.Label>
-              <Form.Control
-                type="number"
-                name="rooms"
-                value={filterFormData.rooms}
-                onChange={handleFilterInputChange}
-                placeholder="Введите количество комнат"
-                min="1"
-              />
-            </Form.Group>
+              <Col md={4}>
+                <Form.Group className="mb-3" controlId="formRooms">
+                  <Form.Label>Комнаты</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="rooms"
+                    value={filterFormData.rooms}
+                    onChange={handleFilterInputChange}
+                    placeholder="Комнаты"
+                    min="1"
+                  />
+                </Form.Group>
+              </Col>
 
-            <Form.Group className="mb-3" controlId="formFloor">
-              <Form.Label>Этаж</Form.Label>
-              <Form.Control
-                type="number"
-                name="floor"
-                value={filterFormData.floor}
-                onChange={handleFilterInputChange}
-                placeholder="Введите этаж"
-                min="0"
-              />
-            </Form.Group>
+              <Col md={4}>
+                <Form.Group className="mb-3" controlId="formFloor">
+                  <Form.Label>Этаж</Form.Label>
+                  <Form.Control
+                    type="number"
+                    name="floor"
+                    value={filterFormData.floor}
+                    onChange={handleFilterInputChange}
+                    placeholder="Этаж"
+                    min="0"
+                  />
+                </Form.Group>
+              </Col>
+            </Row>
 
-            <Form.Group className="mb-3" controlId="formHousingType">
+            <Form.Group className="mb-4" controlId="formHousingType">
               <Form.Label>Тип жилья</Form.Label>
               <Form.Select
                 name="housingType"
@@ -688,12 +785,14 @@ const Home = () => {
               </Form.Select>
             </Form.Group>
 
-            <Button variant="primary" type="submit" className="me-2">
-              Применить
-            </Button>
-            <Button variant="secondary" onClick={handleResetFilters}>
-              Сбросить
-            </Button>
+            <div className="modal-actions">
+              <Button variant="primary" type="submit">
+                Применить
+              </Button>
+              <Button variant="outline-secondary" onClick={handleResetFilters}>
+                Сбросить
+              </Button>
+            </div>
           </Form>
         </Modal.Body>
       </Modal>
@@ -709,6 +808,80 @@ const Home = () => {
           />
         </Container>
       </div>
+
+      <style>{`
+        .compact-modal .modal-dialog {
+          max-width: 640px;
+        }
+
+        .filter-modal .modal-dialog {
+          max-width: 560px;
+        }
+
+        .compact-modal .modal-content,
+        .filter-modal .modal-content {
+          border: none;
+          border-radius: 18px;
+          overflow: hidden;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+
+        .compact-modal .modal-header,
+        .filter-modal .modal-header {
+          border-bottom: 1px solid #eef2f7;
+          padding: 18px 22px 14px;
+          background: #ffffff;
+        }
+
+        .compact-modal .modal-title,
+        .filter-modal .modal-title {
+          font-weight: 700;
+          color: #1f2937;
+        }
+
+        .compact-modal .modal-body,
+        .filter-modal .modal-body {
+          padding: 20px 22px 22px;
+          background: #ffffff;
+          max-height: 75vh;
+          overflow-y: auto;
+        }
+
+        .modal-actions {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .modal-actions .btn {
+          min-width: 130px;
+          border-radius: 10px;
+          font-weight: 600;
+          padding: 10px 16px;
+        }
+
+        @media (max-width: 768px) {
+          .compact-modal .modal-dialog,
+          .filter-modal .modal-dialog {
+            max-width: calc(100% - 20px);
+            margin: 10px auto;
+          }
+
+          .compact-modal .modal-body,
+          .filter-modal .modal-body {
+            padding: 16px;
+            max-height: 78vh;
+          }
+
+          .modal-actions {
+            flex-direction: column;
+          }
+
+          .modal-actions .btn {
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
 };
