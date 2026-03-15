@@ -93,6 +93,23 @@ const buildPublicProfileUrl = (authorUserType, authorUserId) => {
   return `/public/${rt}/${id}`;
 };
 
+const getDealStatusLabel = (value) => {
+  const v = String(value || "").trim();
+
+  switch (v) {
+    case "dealCompleted":
+      return "Сделка состоялась";
+    case "showingHeld":
+      return "Был показ";
+    case "noAnswer":
+      return "Не отвечает на звонки";
+    case "dealFailed":
+      return "Сделка не состоялась";
+    default:
+      return "Статус не указан";
+  }
+};
+
 const cleanPhone = (phone) => (phone ? phone.replace(/[^0-9+]/g, "") : "");
 
 const validatePhone = (phone) => {
@@ -191,6 +208,8 @@ const Profile = () => {
     averageRating: 0,
     reviewsCount: 0,
   });
+
+  const [showReviewsModal, setShowReviewsModal] = useState(false);
 
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [settingsFormData, setSettingsFormData] = useState({
@@ -962,6 +981,60 @@ const Profile = () => {
                   </p>
                 </div>
 
+                <div
+                  style={{
+                    marginTop: 18,
+                    padding: 14,
+                    borderRadius: 12,
+                    border: "1px solid #e5e7eb",
+                    background: "#f8fafc",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div>
+                    <div style={{ color: "#6b7280", fontSize: 13, marginBottom: 6 }}>
+                      Отзывы обо мне
+                    </div>
+
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <Stars value={avg} size={18} />
+                      <div style={{ fontWeight: 900, color: "#111827" }}>
+                        {avg.toFixed(2)}
+                      </div>
+                      <div style={{ color: "#6b7280" }}>({count} шт.)</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <Button
+                      variant="outline-secondary"
+                      onClick={fetchMyApprovedReviews}
+                      style={{ borderRadius: 10, fontWeight: 800 }}
+                    >
+                      Обновить
+                    </Button>
+
+                    <Button
+                      variant="dark"
+                      onClick={() => setShowReviewsModal(true)}
+                      style={{ borderRadius: 10, fontWeight: 800 }}
+                    >
+                      Открыть
+                    </Button>
+                  </div>
+                </div>
+
                 <div style={{ marginTop: 16, color: "#6b7280", fontSize: 12 }}>
                   Email редактировать нельзя (пока).
                 </div>
@@ -1139,172 +1212,194 @@ const Profile = () => {
             </Card>
           </div>
         )}
+      </Container>
 
-        <div style={{ marginTop: 18 }}>
-          <Card style={{ borderRadius: 14, border: "1px solid #e5e7eb" }}>
-            <Card.Body style={{ padding: 18 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div>
-                  <div style={{ fontWeight: 900, fontSize: 18, color: "#111827" }}>
-                    Отзывы обо мне
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 8,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 10,
-                      flexWrap: "wrap",
-                    }}
-                  >
-                    <Stars value={avg} size={18} />
-                    <div style={{ fontWeight: 900, color: "#111827" }}>
-                      {avg.toFixed(2)}
-                    </div>
-                    <div style={{ color: "#6b7280" }}>({count} шт.)</div>
-                  </div>
+      <Modal
+        show={showReviewsModal}
+        onHide={() => setShowReviewsModal(false)}
+        centered
+        size="lg"
+        backdrop="static"
+      >
+        <Modal.Header closeButton>
+          <Modal.Title style={{ fontWeight: 800 }}>Отзывы обо мне</Modal.Title>
+        </Modal.Header>
+
+        <Modal.Body style={{ background: "#f8fafc" }}>
+          <Card style={{ borderRadius: 12, border: "1px solid #e5e7eb", marginBottom: 12 }}>
+            <Card.Body
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <div style={{ color: "#6b7280", fontSize: 13 }}>Средний рейтинг</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
+                  <Stars value={avg} size={18} />
+                  <div style={{ fontWeight: 800, fontSize: 18 }}>{avg.toFixed(2)}</div>
+                  <div style={{ color: "#6b7280" }}>({count} шт.)</div>
                 </div>
-
-                <Button
-                  variant="outline-secondary"
-                  onClick={fetchMyApprovedReviews}
-                  style={{ borderRadius: 10, fontWeight: 800, height: "fit-content" }}
-                >
-                  Обновить
-                </Button>
               </div>
 
-              {myReviewsError && <Alert variant="warning" className="mt-3">{myReviewsError}</Alert>}
-
-              {myReviewsLoading ? (
-                <p className="text-muted" style={{ marginTop: 12, marginBottom: 0 }}>
-                  Загрузка отзывов...
-                </p>
-              ) : myReviews.length > 0 ? (
-                <div style={{ marginTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-                  {myReviews.map((rv) => {
-                    const authorName =
-                      rv?.authorName || rv?.authorDisplayName || "Пользователь";
-                    const authorPhotoRel =
-                      rv?.authorPhotoUrl || rv?.authorPhotoURL || rv?.authorPhoto || null;
-                    const authorPhoto = authorPhotoRel
-                      ? `${API_BASE_URL}${authorPhotoRel}`
-                      : FALLBACK_PROFILE_IMAGE;
-                    const authorProfileUrl = buildPublicProfileUrl(
-                      rv?.authorUserType,
-                      rv?.authorUserId
-                    );
-
-                    return (
-                      <Card key={rv.id} style={{ borderRadius: 12, border: "1px solid #e5e7eb" }}>
-                        <Card.Body>
-                          <div style={{ display: "flex", gap: 12 }}>
-                            {authorProfileUrl ? (
-                              <Link to={authorProfileUrl} style={{ textDecoration: "none" }}>
-                                <img
-                                  src={authorPhoto}
-                                  alt={authorName}
-                                  style={{
-                                    width: 48,
-                                    height: 48,
-                                    borderRadius: 999,
-                                    objectFit: "cover",
-                                    border: "1px solid #e5e7eb",
-                                    background: "#fff",
-                                  }}
-                                  onError={(e) => {
-                                    e.currentTarget.src = FALLBACK_PROFILE_IMAGE;
-                                  }}
-                                />
-                              </Link>
-                            ) : (
-                              <img
-                                src={authorPhoto}
-                                alt={authorName}
-                                style={{
-                                  width: 48,
-                                  height: 48,
-                                  borderRadius: 999,
-                                  objectFit: "cover",
-                                  border: "1px solid #e5e7eb",
-                                  background: "#fff",
-                                }}
-                                onError={(e) => {
-                                  e.currentTarget.src = FALLBACK_PROFILE_IMAGE;
-                                }}
-                              />
-                            )}
-
-                            <div style={{ flex: 1 }}>
-                              <div
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  gap: 12,
-                                  flexWrap: "wrap",
-                                }}
-                              >
-                                {authorProfileUrl ? (
-                                  <Link
-                                    to={authorProfileUrl}
-                                    style={{
-                                      fontWeight: 900,
-                                      color: "#111827",
-                                      textDecoration: "none",
-                                    }}
-                                    onMouseEnter={(e) =>
-                                      (e.currentTarget.style.textDecoration = "underline")
-                                    }
-                                    onMouseLeave={(e) =>
-                                      (e.currentTarget.style.textDecoration = "none")
-                                    }
-                                  >
-                                    {authorName}
-                                  </Link>
-                                ) : (
-                                  <div style={{ fontWeight: 900 }}>{authorName}</div>
-                                )}
-
-                                <div style={{ color: "#6b7280", fontSize: 13 }}>
-                                  {rv.createdAtUtc
-                                    ? new Date(rv.createdAtUtc).toLocaleString()
-                                    : ""}
-                                </div>
-                              </div>
-
-                              <div
-                                style={{
-                                  marginTop: 6,
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 10,
-                                }}
-                              >
-                                <Stars value={rv.rating} size={15} />
-                                <div style={{ fontWeight: 900 }}>{rv.rating}/5</div>
-                              </div>
-
-                              {rv.comment && (
-                                <div style={{ marginTop: 8, color: "#111827" }}>
-                                  {rv.comment}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </Card.Body>
-                      </Card>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-muted" style={{ marginTop: 12, marginBottom: 0 }}>
-                  Одобренных отзывов пока нет.
-                </p>
-              )}
+              <Button
+                variant="outline-secondary"
+                onClick={fetchMyApprovedReviews}
+                style={{ borderRadius: 10, fontWeight: 700, height: "fit-content" }}
+              >
+                Обновить
+              </Button>
             </Card.Body>
           </Card>
-        </div>
-      </Container>
+
+          {myReviewsError && <Alert variant="warning">{myReviewsError}</Alert>}
+
+          {myReviewsLoading ? (
+            <p className="text-muted" style={{ marginBottom: 0 }}>
+              Загрузка отзывов...
+            </p>
+          ) : myReviews.length > 0 ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              {myReviews.map((rv) => {
+                const authorName =
+                  rv?.authorName || rv?.authorDisplayName || "Пользователь";
+                const authorPhotoRel =
+                  rv?.authorPhotoUrl || rv?.authorPhotoURL || rv?.authorPhoto || null;
+                const authorPhoto = authorPhotoRel
+                  ? `${API_BASE_URL}${authorPhotoRel}`
+                  : FALLBACK_PROFILE_IMAGE;
+
+                const authorProfileUrl = buildPublicProfileUrl(
+                  rv?.authorUserType,
+                  rv?.authorUserId
+                );
+
+                return (
+                  <Card key={rv.id} style={{ borderRadius: 12, border: "1px solid #e5e7eb" }}>
+                    <Card.Body>
+                      <div style={{ display: "flex", gap: 12 }}>
+                        {authorProfileUrl ? (
+                          <Link to={authorProfileUrl} style={{ textDecoration: "none" }}>
+                            <img
+                              src={authorPhoto}
+                              alt={authorName}
+                              style={{
+                                width: 48,
+                                height: 48,
+                                borderRadius: 999,
+                                objectFit: "cover",
+                                border: "1px solid #e5e7eb",
+                                background: "#fff",
+                              }}
+                              onError={(e) => {
+                                e.currentTarget.src = FALLBACK_PROFILE_IMAGE;
+                              }}
+                            />
+                          </Link>
+                        ) : (
+                          <img
+                            src={authorPhoto}
+                            alt={authorName}
+                            style={{
+                              width: 48,
+                              height: 48,
+                              borderRadius: 999,
+                              objectFit: "cover",
+                              border: "1px solid #e5e7eb",
+                              background: "#fff",
+                            }}
+                            onError={(e) => {
+                              e.currentTarget.src = FALLBACK_PROFILE_IMAGE;
+                            }}
+                          />
+                        )}
+
+                        <div style={{ flex: 1 }}>
+                          <div
+                            style={{
+                              display: "flex",
+                              justifyContent: "space-between",
+                              gap: 12,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            {authorProfileUrl ? (
+                              <Link
+                                to={authorProfileUrl}
+                                style={{
+                                  fontWeight: 900,
+                                  color: "#111827",
+                                  textDecoration: "none",
+                                }}
+                                onMouseEnter={(e) =>
+                                  (e.currentTarget.style.textDecoration = "underline")
+                                }
+                                onMouseLeave={(e) =>
+                                  (e.currentTarget.style.textDecoration = "none")
+                                }
+                                onClick={() => setShowReviewsModal(false)}
+                              >
+                                {authorName}
+                              </Link>
+                            ) : (
+                              <div style={{ fontWeight: 900 }}>{authorName}</div>
+                            )}
+
+                            <div style={{ color: "#6b7280", fontSize: 13 }}>
+                              {rv.createdAtUtc
+                                ? new Date(rv.createdAtUtc).toLocaleString()
+                                : ""}
+                            </div>
+                          </div>
+
+                          <div
+                            style={{
+                              marginTop: 6,
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 10,
+                            }}
+                          >
+                            <Stars value={rv.rating} size={15} />
+                            <div style={{ fontWeight: 900 }}>{rv.rating}/5</div>
+                          </div>
+
+                          <div style={{ marginTop: 6, fontSize: 13, color: "#6b7280" }}>
+                            {getDealStatusLabel(rv.dealStatus)}
+                            {rv.apartmentAddress ? ` • ${rv.apartmentAddress}` : ""}
+                          </div>
+
+                          {rv.comment && (
+                            <div style={{ marginTop: 8, color: "#111827" }}>
+                              {rv.comment}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </Card.Body>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="text-muted" style={{ marginBottom: 0 }}>
+              Одобренных отзывов пока нет.
+            </p>
+          )}
+        </Modal.Body>
+
+        <Modal.Footer>
+          <Button
+            variant="secondary"
+            onClick={() => setShowReviewsModal(false)}
+            style={{ borderRadius: 10, fontWeight: 700 }}
+          >
+            Закрыть
+          </Button>
+        </Modal.Footer>
+      </Modal>
 
       <Modal
         show={showSettingsModal}

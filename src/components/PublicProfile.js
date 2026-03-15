@@ -28,6 +28,7 @@ import {
   createReview,
   updateReview,
   deleteReview,
+  getReviewApartments,
 } from "../services/api";
 
 const clampRating = (v) => {
@@ -57,6 +58,37 @@ const buildPublicProfileUrl = (authorUserType, authorUserId) => {
   const id = Number(authorUserId);
   if (!rt || !Number.isFinite(id) || id <= 0) return null;
   return `/public/${rt}/${id}`;
+};
+
+const dealStatusOptions = [
+  { value: "dealCompleted", label: "Сделка состоялась" },
+  { value: "showingHeld", label: "Был показ" },
+  { value: "noAnswer", label: "Не отвечает на звонки" },
+  { value: "dealFailed", label: "Сделка не состоялась" },
+];
+
+const getDealStatusLabel = (value) => {
+  const normalized = String(value || "").trim().toLowerCase();
+  const found = dealStatusOptions.find(
+    (x) => String(x.value || "").trim().toLowerCase() === normalized
+  );
+  return found ? found.label : "Статус не указан";
+};
+
+const getReviewModerationLabel = (status) => {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "pending") return "На модерации";
+  if (s === "rejected") return "Отклонён";
+  if (s === "approved") return "Одобрен";
+  return "Неизвестно";
+};
+
+const getReviewModerationBadgeVariant = (status) => {
+  const s = String(status || "").trim().toLowerCase();
+  if (s === "pending") return "warning";
+  if (s === "rejected") return "danger";
+  if (s === "approved") return "success";
+  return "secondary";
 };
 
 const FALLBACK_PROFILE_IMAGE =
@@ -148,6 +180,8 @@ const PublicProfile = () => {
 
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
+  const [reviewDealStatus, setReviewDealStatus] = useState("dealCompleted");
+  const [reviewApartmentId, setReviewApartmentId] = useState("");
   const [sendingReview, setSendingReview] = useState(false);
 
   const [showReviewsModal, setShowReviewsModal] = useState(false);
@@ -156,8 +190,13 @@ const PublicProfile = () => {
   const [editingMyReview, setEditingMyReview] = useState(false);
   const [myEditRating, setMyEditRating] = useState(5);
   const [myEditComment, setMyEditComment] = useState("");
+  const [myEditDealStatus, setMyEditDealStatus] = useState("dealCompleted");
+  const [myEditApartmentId, setMyEditApartmentId] = useState("");
   const [savingMyReview, setSavingMyReview] = useState(false);
   const [deletingMyReview, setDeletingMyReview] = useState(false);
+
+  const [reviewApartments, setReviewApartments] = useState([]);
+  const [loadingReviewApartments, setLoadingReviewApartments] = useState(false);
 
   const [apartmentsTab, setApartmentsTab] = useState("active");
 
@@ -204,6 +243,25 @@ const PublicProfile = () => {
       setError(err?.response?.data?.message || err?.message || "Не удалось загрузить профиль");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadReviewApartments = async () => {
+    if (!canLeaveReview || !targetTypeForReviewApi || !profileId) {
+      setReviewApartments([]);
+      return;
+    }
+
+    setLoadingReviewApartments(true);
+
+    try {
+      const res = await getReviewApartments(targetTypeForReviewApi, profileId);
+      setReviewApartments(normalizeList(res?.data));
+    } catch (e) {
+      console.error("Error loading review apartments:", e);
+      setReviewApartments([]);
+    } finally {
+      setLoadingReviewApartments(false);
     }
   };
 
@@ -255,6 +313,13 @@ const PublicProfile = () => {
     loadFavs();
   }, [user, location.pathname]);
 
+  useEffect(() => {
+    if (showReviewsModal) {
+      loadReviewApartments();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showReviewsModal, canLeaveReview, profileId, targetTypeForReviewApi]);
+
   const fullName = useMemo(() => {
     const fn = (data?.firstName || "").trim();
     const ln = (data?.lastName || "").trim();
@@ -283,7 +348,46 @@ const PublicProfile = () => {
 
   const reviewsSummary = useMemo(() => data?.reviewsSummary || {}, [data]);
   const reviews = useMemo(() => normalizeList(data?.reviews), [data]);
-  const myReview = useMemo(() => data?.myReview || null, [data]);
+
+  const rawMyReview = useMemo(() => data?.myReview || null, [data]);
+
+  const myApprovedReviewFromList = useMemo(() => {
+    if (!user || !reviews.length) return null;
+
+    const myRole = String(user.role || "").toLowerCase();
+    const expectedAuthorType =
+      myRole === "client" ? "client" : myRole === "realtor" ? "realtor" : "";
+
+    if (!expectedAuthorType) return null;
+
+    return (
+      reviews.find((rv) => {
+        const authorType = String(rv?.authorUserType || "").toLowerCase();
+        return Number(rv?.authorUserId) === Number(user.id) && authorType === expectedAuthorType;
+      }) || null
+    );
+  }, [reviews, user]);
+
+  const myReview = useMemo(() => {
+    return rawMyReview || myApprovedReviewFromList || null;
+  }, [rawMyReview, myApprovedReviewFromList]);
+
+  const myReviewStatus = useMemo(
+    () => String(myReview?.status || "").trim().toLowerCase(),
+    [myReview]
+  );
+
+  const canEditMyReview = useMemo(() => {
+    return myReviewStatus === "pending" || myReviewStatus === "rejected";
+  }, [myReviewStatus]);
+
+  const canDeleteMyReview = useMemo(() => {
+    return !!myReview;
+  }, [myReview]);
+
+  const hasAnyMyReview = useMemo(() => {
+    return !!rawMyReview || !!myApprovedReviewFromList;
+  }, [rawMyReview, myApprovedReviewFromList]);
 
   useEffect(() => {
     if (!myReview) {
@@ -293,6 +397,14 @@ const PublicProfile = () => {
 
     setMyEditRating(clampRating(myReview.rating || 5) || 5);
     setMyEditComment(myReview.comment || "");
+    setMyEditDealStatus(
+      String(myReview.dealStatus || "").trim() ? myReview.dealStatus : "dealCompleted"
+    );
+    setMyEditApartmentId(
+      myReview.apartmentId !== null && myReview.apartmentId !== undefined
+        ? String(myReview.apartmentId)
+        : ""
+    );
   }, [myReview]);
 
   const handleMessage = () => {
@@ -363,13 +475,28 @@ const PublicProfile = () => {
   };
 
   const openModalAndGoToForm = () => {
+    if (hasAnyMyReview) return;
     setShowReviewsModal(true);
     setTimeout(() => {
       commentRef.current?.focus?.();
     }, 250);
   };
 
+  const clearNewReviewForm = () => {
+    setReviewRating(5);
+    setReviewComment("");
+    setReviewDealStatus("dealCompleted");
+    setReviewApartmentId("");
+  };
+
   const submitReview = async () => {
+    if (hasAnyMyReview) {
+      toast.error("Вы уже оставили отзыв этому пользователю.", {
+        position: "top-right",
+      });
+      return;
+    }
+
     if (!canLeaveReview) {
       toast.error("Только авторизованный Client/Realtor может оставить отзыв.", {
         position: "top-right",
@@ -392,6 +519,11 @@ const PublicProfile = () => {
       return;
     }
 
+    if (!reviewDealStatus) {
+      toast.error("Выберите статус отзыва.", { position: "top-right" });
+      return;
+    }
+
     setSendingReview(true);
 
     try {
@@ -400,12 +532,12 @@ const PublicProfile = () => {
         targetUserId: profileId,
         rating: reviewRating,
         comment: reviewComment?.trim() || null,
+        dealStatus: reviewDealStatus,
+        apartmentId: reviewApartmentId ? Number(reviewApartmentId) : null,
       });
 
       toast.success("Отзыв отправлен на модерацию ✅", { position: "top-right" });
-      setReviewComment("");
-      setReviewRating(5);
-
+      clearNewReviewForm();
       await loadProfile();
     } catch (e) {
       const msg = e?.response?.data || e?.message || "Ошибка отправки отзыва";
@@ -418,6 +550,11 @@ const PublicProfile = () => {
   const saveMyReview = async () => {
     if (!myReview?.id) return;
 
+    if (!canEditMyReview) {
+      toast.error("Этот отзыв нельзя редактировать.", { position: "top-right" });
+      return;
+    }
+
     if (myEditRating < 1 || myEditRating > 5) {
       toast.error("Рейтинг должен быть 1..5", { position: "top-right" });
       return;
@@ -428,12 +565,19 @@ const PublicProfile = () => {
       return;
     }
 
+    if (!myEditDealStatus) {
+      toast.error("Выберите статус отзыва.", { position: "top-right" });
+      return;
+    }
+
     setSavingMyReview(true);
 
     try {
       await updateReview(myReview.id, {
         rating: myEditRating,
         comment: myEditComment?.trim() || null,
+        dealStatus: myEditDealStatus,
+        apartmentId: myEditApartmentId ? Number(myEditApartmentId) : null,
       });
 
       toast.success("Отзыв обновлён и отправлен на модерацию ✅", { position: "top-right" });
@@ -449,6 +593,7 @@ const PublicProfile = () => {
 
   const removeMyReview = async () => {
     if (!myReview?.id) return;
+    if (!canDeleteMyReview) return;
 
     if (!window.confirm("Удалить ваш отзыв?")) return;
 
@@ -568,7 +713,7 @@ const PublicProfile = () => {
                     <Stars
                       value={avg}
                       size={18}
-                      interactive={canLeaveReview && !myReview}
+                      interactive={canLeaveReview && !hasAnyMyReview}
                       onSelect={(v) => setReviewRating(v)}
                       onOpen={openModalAndGoToForm}
                     />
@@ -588,17 +733,28 @@ const PublicProfile = () => {
                     </Button>
                   </div>
 
-                  {canLeaveReview && !myReview && (
+                  {canLeaveReview && !hasAnyMyReview && (
                     <div style={{ marginTop: 6, color: "#6b7280", fontSize: 12 }}>
                       Кликни, чтобы выбрать рейтинг и перейти к форме отзыва.
                     </div>
                   )}
                 </div>
 
-                {myReview ? (
-                  <Badge bg="secondary" style={{ padding: "10px 12px", borderRadius: 999 }}>
-                    Ваш отзыв: {myReview.rating}/5
-                  </Badge>
+                {hasAnyMyReview ? (
+                  myReview ? (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+                      <Badge bg="secondary" style={{ padding: "10px 12px", borderRadius: 999 }}>
+                        Ваш отзыв: {myReview.rating}/5
+                      </Badge>
+                      <Badge bg={getReviewModerationBadgeVariant(myReview.status)}>
+                        {getReviewModerationLabel(myReview.status)}
+                      </Badge>
+                    </div>
+                  ) : (
+                    <Badge bg="secondary" style={{ padding: "10px 12px", borderRadius: 999 }}>
+                      Ваш отзыв уже оставлен
+                    </Badge>
+                  )
                 ) : (
                   canLeaveReview && (
                     <Badge bg="light" text="dark" style={{ padding: "10px 12px", borderRadius: 999 }}>
@@ -675,13 +831,27 @@ const PublicProfile = () => {
                 </div>
               </div>
 
-              {myReview ? (
-                <Badge
-                  bg="secondary"
-                  style={{ padding: "10px 12px", borderRadius: 999, height: "fit-content" }}
-                >
-                  Ваш отзыв: {myReview.rating}/5
-                </Badge>
+              {hasAnyMyReview ? (
+                myReview ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>
+                    <Badge
+                      bg="secondary"
+                      style={{ padding: "10px 12px", borderRadius: 999, height: "fit-content" }}
+                    >
+                      Ваш отзыв: {myReview.rating}/5
+                    </Badge>
+                    <Badge bg={getReviewModerationBadgeVariant(myReview.status)}>
+                      {getReviewModerationLabel(myReview.status)}
+                    </Badge>
+                  </div>
+                ) : (
+                  <Badge
+                    bg="secondary"
+                    style={{ padding: "10px 12px", borderRadius: 999, height: "fit-content" }}
+                  >
+                    Ваш отзыв уже оставлен
+                  </Badge>
+                )
               ) : (
                 canLeaveReview && (
                   <Badge
@@ -720,31 +890,48 @@ const PublicProfile = () => {
                       <div style={{ fontWeight: 800 }}>{myReview.rating}/5</div>
                     </div>
 
+                    <div style={{ marginTop: 8, display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      <Badge bg={getReviewModerationBadgeVariant(myReview.status)}>
+                        {getReviewModerationLabel(myReview.status)}
+                      </Badge>
+                    </div>
+
+                    <div style={{ marginTop: 8, fontSize: 13, color: "#6b7280" }}>
+                      {getDealStatusLabel(myReview.dealStatus)}
+                      {myReview.apartmentAddress ? ` • ${myReview.apartmentAddress}` : ""}
+                    </div>
+
                     {myReview.comment && (
                       <div style={{ marginTop: 10, color: "#111827" }}>{myReview.comment}</div>
                     )}
 
                     <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                      <Button
-                        variant="outline-primary"
-                        onClick={() => setEditingMyReview(true)}
-                        style={{ borderRadius: 10, fontWeight: 700 }}
-                      >
-                        Редактировать
-                      </Button>
+                      {canEditMyReview && (
+                        <Button
+                          variant="outline-primary"
+                          onClick={() => setEditingMyReview(true)}
+                          style={{ borderRadius: 10, fontWeight: 700 }}
+                        >
+                          Редактировать
+                        </Button>
+                      )}
 
-                      <Button
-                        variant="outline-danger"
-                        onClick={removeMyReview}
-                        disabled={deletingMyReview}
-                        style={{ borderRadius: 10, fontWeight: 700 }}
-                      >
-                        {deletingMyReview ? "Удаление..." : "Удалить"}
-                      </Button>
+                      {canDeleteMyReview && (
+                        <Button
+                          variant="outline-danger"
+                          onClick={removeMyReview}
+                          disabled={deletingMyReview}
+                          style={{ borderRadius: 10, fontWeight: 700 }}
+                        >
+                          {deletingMyReview ? "Удаление..." : "Удалить"}
+                        </Button>
+                      )}
 
-                      <div style={{ color: "#6b7280", fontSize: 12, alignSelf: "center" }}>
-                        После изменения отзыв снова отправится на модерацию.
-                      </div>
+                      {canEditMyReview && (
+                        <div style={{ color: "#6b7280", fontSize: 12, alignSelf: "center" }}>
+                          После изменения отзыв снова отправится на модерацию.
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (
@@ -759,6 +946,33 @@ const PublicProfile = () => {
                       onSelect={(v) => setMyEditRating(v)}
                     />
                     <div style={{ marginTop: 6, fontWeight: 800 }}>{myEditRating}/5</div>
+
+                    <Form.Label style={{ marginTop: 12 }}>Статус</Form.Label>
+                    <Form.Select
+                      value={myEditDealStatus}
+                      onChange={(e) => setMyEditDealStatus(e.target.value)}
+                    >
+                      {dealStatusOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </Form.Select>
+
+                    <Form.Label style={{ marginTop: 12 }}>Квартира</Form.Label>
+                    <Form.Select
+                      value={myEditApartmentId}
+                      onChange={(e) => setMyEditApartmentId(e.target.value)}
+                      disabled={loadingReviewApartments}
+                    >
+                      <option value="">Не выбрана</option>
+                      {reviewApartments.map((apt) => (
+                        <option key={apt.id} value={apt.id}>
+                          {apt.displayName}
+                          {apt.isCompleted ? " — завершённая" : " — активная"}
+                        </option>
+                      ))}
+                    </Form.Select>
 
                     <Form.Label style={{ marginTop: 10 }}>Комментарий</Form.Label>
                     <Form.Control
@@ -793,6 +1007,16 @@ const PublicProfile = () => {
                           setEditingMyReview(false);
                           setMyEditRating(clampRating(myReview.rating || 5) || 5);
                           setMyEditComment(myReview.comment || "");
+                          setMyEditDealStatus(
+                            String(myReview.dealStatus || "").trim()
+                              ? myReview.dealStatus
+                              : "dealCompleted"
+                          );
+                          setMyEditApartmentId(
+                            myReview.apartmentId !== null && myReview.apartmentId !== undefined
+                              ? String(myReview.apartmentId)
+                              : ""
+                          );
                         }}
                         style={{ borderRadius: 10, fontWeight: 700 }}
                       >
@@ -805,7 +1029,7 @@ const PublicProfile = () => {
             </Card>
           )}
 
-          {canLeaveReview && !myReview && (
+          {canLeaveReview && !hasAnyMyReview && (
             <Card style={{ borderRadius: 12, border: "1px solid #e5e7eb", marginBottom: 12 }}>
               <Card.Body>
                 <div style={{ fontWeight: 800, marginBottom: 10 }}>Оставить отзыв</div>
@@ -824,6 +1048,40 @@ const PublicProfile = () => {
                     />
                     <div style={{ marginTop: 6, fontWeight: 700, color: "#111827" }}>
                       Выбрано: {reviewRating}/5
+                    </div>
+                  </Col>
+
+                  <Col md={12}>
+                    <Form.Label>Статус</Form.Label>
+                    <Form.Select
+                      value={reviewDealStatus}
+                      onChange={(e) => setReviewDealStatus(e.target.value)}
+                    >
+                      {dealStatusOptions.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </Form.Select>
+                  </Col>
+
+                  <Col md={12}>
+                    <Form.Label>Квартира</Form.Label>
+                    <Form.Select
+                      value={reviewApartmentId}
+                      onChange={(e) => setReviewApartmentId(e.target.value)}
+                      disabled={loadingReviewApartments}
+                    >
+                      <option value="">Не выбрана</option>
+                      {reviewApartments.map((apt) => (
+                        <option key={apt.id} value={apt.id}>
+                          {apt.displayName}
+                          {apt.isCompleted ? " — завершённая" : " — активная"}
+                        </option>
+                      ))}
+                    </Form.Select>
+                    <div style={{ color: "#6b7280", fontSize: 12, marginTop: 4 }}>
+                      Можно выбрать активную или завершённую квартиру.
                     </div>
                   </Col>
 
@@ -862,8 +1120,7 @@ const PublicProfile = () => {
                   <Button
                     variant="outline-secondary"
                     onClick={() => {
-                      setReviewRating(5);
-                      setReviewComment("");
+                      clearNewReviewForm();
                       commentRef.current?.focus?.();
                     }}
                     style={{ borderRadius: 10, fontWeight: 700 }}
@@ -982,6 +1239,11 @@ const PublicProfile = () => {
                             >
                               <Stars value={rv.rating} size={15} />
                               <div style={{ fontWeight: 800 }}>{rv.rating}/5</div>
+                            </div>
+
+                            <div style={{ marginTop: 6, fontSize: 13, color: "#6b7280" }}>
+                              {getDealStatusLabel(rv.dealStatus)}
+                              {rv.apartmentAddress ? ` • ${rv.apartmentAddress}` : ""}
                             </div>
 
                             {rv.comment && (

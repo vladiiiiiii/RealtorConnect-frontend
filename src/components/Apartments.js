@@ -1,7 +1,7 @@
-﻿import React, { useContext, useEffect, useState } from "react";
+﻿import React, { useContext, useEffect, useMemo, useState } from "react";
 import { Container, Row, Col, Card, Button, Alert } from "react-bootstrap";
 import { AuthContext } from "../context/AuthContext";
-import { FaHeart, FaRegHeart } from "react-icons/fa";
+import { FaHeart, FaRegHeart, FaMapMarkerAlt, FaRulerCombined } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
@@ -14,6 +14,13 @@ import {
   addFavorite,
   removeFavorite,
 } from "../services/api";
+
+const normalizeList = (x) => {
+  if (!x) return [];
+  if (Array.isArray(x)) return x;
+  if (x.$values && Array.isArray(x.$values)) return x.$values;
+  return [];
+};
 
 const Apartments = ({ refresh, filteredApartments }) => {
   const { user } = useContext(AuthContext);
@@ -60,11 +67,11 @@ const Apartments = ({ refresh, filteredApartments }) => {
       try {
         let fetched = [];
 
-        if (filteredApartments) {
-          fetched = filteredApartments.$values || filteredApartments;
+        if (filteredApartments !== null && filteredApartments !== undefined) {
+          fetched = normalizeList(filteredApartments);
         } else {
           const res = await axios.get(`${API_BASE_URL}/api/apartments`);
-          fetched = res.data?.$values || res.data;
+          fetched = normalizeList(res.data);
         }
 
         if (!Array.isArray(fetched)) {
@@ -96,10 +103,8 @@ const Apartments = ({ refresh, filteredApartments }) => {
 
       try {
         const res = await getViewedApartmentIds();
-        const ids = res.data?.$values || res.data;
-        setViewedIds(
-          new Set(Array.isArray(ids) ? ids.map((id) => Number(id)) : [])
-        );
+        const ids = normalizeList(res.data);
+        setViewedIds(new Set(ids.map((id) => Number(id))));
       } catch (e) {
         console.error("Error loading viewed ids:", e);
         setViewedIds(new Set());
@@ -118,7 +123,7 @@ const Apartments = ({ refresh, filteredApartments }) => {
 
       try {
         const res = await getMyFavorites(user.id);
-        const list = res.data?.$values || res.data || [];
+        const list = normalizeList(res.data);
 
         const ids = list
           .map((fav) => fav?.apartment?.id)
@@ -197,198 +202,250 @@ const Apartments = ({ refresh, filteredApartments }) => {
     }
   };
 
+  const emptyMessage = useMemo(() => {
+    if (filteredApartments !== null && apartments.length === 0) {
+      return "По вашему запросу квартиры не найдены.";
+    }
+    return "Нет доступных квартир.";
+  }, [filteredApartments, apartments.length]);
+
   if (loading) {
     return (
       <Container className="my-5">
-        <p>Загрузка данных...</p>
+        <p style={{ color: "#6b7280" }}>Загрузка данных...</p>
       </Container>
     );
   }
 
   return (
-    <Container className="my-5">
+    <Container fluid className="px-0">
       {error && <Alert variant="danger">{error}</Alert>}
 
-      <Row>
-        {apartments.length > 0 ? (
-          apartments.map((apartment) => {
+      {apartments.length > 0 ? (
+        <Row className="g-4">
+          {apartments.map((apartment) => {
             const viewed = isViewed(apartment);
             const fav = isFavorite(apartment.id);
 
             return (
-              <Col
-                key={apartment.id}
-                xs={12}
-                sm={6}
-                md={4}
-                lg={3}
-                className="mb-4"
-              >
+              <Col key={apartment.id} xs={12} sm={6} lg={4} xl={3}>
                 <Link
                   to={`/apartments/${apartment.id}`}
                   style={{ textDecoration: "none" }}
                 >
-                  <Card
-                    className={`apartments-card ${viewed ? "viewed" : ""}`}
-                    style={{ height: "100%" }}
-                  >
-                    <div className="image-wrapper">
+                  <Card className={`apartment-card ${viewed ? "viewed" : ""}`}>
+                    <div className="apartment-image-wrap">
                       <Card.Img
                         variant="top"
                         src={
                           apartment.photoUrl
                             ? `${API_BASE_URL}${apartment.photoUrl}`
-                            : "https://via.placeholder.com/300x200?text=Нет+фото"
+                            : "https://via.placeholder.com/600x400?text=Нет+фото"
                         }
                         alt={apartment.address}
-                        style={{ height: 220, objectFit: "cover" }}
-                        className={viewed ? "viewed-img" : ""}
+                        className="apartment-image"
                       />
 
-                      {viewed && (
-                        <div className="viewed-badge">Просмотрено</div>
+                      {viewed && <div className="viewed-badge">Просмотрено</div>}
+
+                      {(!user || user.role === "Client") && (
+                        <Button
+                          variant="light"
+                          className="favorite-btn"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            toggleFavorite(apartment);
+                          }}
+                          title={
+                            fav
+                              ? "Удалить из избранного"
+                              : "Добавить в избранное"
+                          }
+                        >
+                          {fav ? (
+                            <FaHeart className="favorite-filled" />
+                          ) : (
+                            <FaRegHeart className="favorite-empty" />
+                          )}
+                        </Button>
                       )}
                     </div>
 
-                    <Card.Body className="d-flex flex-column">
-                      <Card.Title
-                        style={{
-                          fontSize: "1rem",
-                          color: "#111827",
-                          fontWeight: 600,
-                        }}
-                      >
+                    <Card.Body className="apartment-body">
+                      <div className="apartment-price">
+                        {Number(apartment.price || 0).toLocaleString()} ₽
+                      </div>
+
+                      <Card.Title className="apartment-title">
                         {apartment.rooms}-комн. квартира
                       </Card.Title>
 
-                      <Card.Text
-                        className="flex-grow-1"
-                        style={{ color: "#374151", fontSize: "0.95rem" }}
-                      >
-                        <strong>Регион:</strong> {apartment.region?.name || "Не указан"}
-                        <br />
-                        <strong>Адрес:</strong> {apartment.address}
-                        <br />
-                        <strong>Площадь:</strong> {apartment.area} м²
-                        <br />
-                        <strong>Этаж:</strong> {apartment.floor}
-                        <br />
-                        <strong>Цена:</strong>{" "}
-                        {Number(apartment.price || 0).toLocaleString()} ₽
-                      </Card.Text>
+                      <div className="apartment-address">
+                        <FaMapMarkerAlt className="me-2" />
+                        {apartment.address || "Адрес не указан"}
+                      </div>
 
-                      {(!user || user.role === "Client") && (
-                        <div className="d-flex justify-content-end">
-                          <Button
-                            variant="link"
-                            onClick={(e) => {
-                              e.preventDefault();
-                              toggleFavorite(apartment);
-                            }}
-                            className="p-0 favorite-button"
-                            title={
-                              fav
-                                ? "Удалить из избранного"
-                                : "Добавить в избранное"
-                            }
-                          >
-                            {fav ? (
-                              <FaHeart
-                                size={24}
-                                className="favorite-icon favorite-icon-filled"
-                              />
-                            ) : (
-                              <FaRegHeart
-                                size={24}
-                                className="favorite-icon favorite-icon-empty"
-                              />
-                            )}
-                          </Button>
+                      <div className="apartment-info-grid">
+                        <div className="info-chip">
+                          <strong>{apartment.area}</strong> м²
                         </div>
-                      )}
+                        <div className="info-chip">
+                          Этаж <strong>{apartment.floor}</strong>
+                        </div>
+                        <div className="info-chip">
+                          {apartment.region?.name || "Регион не указан"}
+                        </div>
+                        <div className="info-chip">
+                          {String(apartment.housingType || "").replace("_", " ")}
+                        </div>
+                      </div>
                     </Card.Body>
                   </Card>
                 </Link>
               </Col>
             );
-          })
-        ) : (
-          <p>Нет доступных квартир.</p>
-        )}
-      </Row>
+          })}
+        </Row>
+      ) : (
+        <div className="empty-apartments-box">
+          <FaRulerCombined className="empty-icon" />
+          <h4>{emptyMessage}</h4>
+          <p>Попробуйте изменить поиск или сбросить фильтры.</p>
+        </div>
+      )}
 
-      <style jsx>{`
-        .apartments-card {
-          overflow: hidden;
-          border-radius: 12px;
-          transition: transform 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      <style>{`
+        .apartment-card {
+          height: 100%;
           border: 1px solid #e5e7eb;
+          border-radius: 18px;
+          overflow: hidden;
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+          box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+          background: #fff;
         }
 
-        .apartments-card:hover {
+        .apartment-card:hover {
           transform: translateY(-4px);
-          box-shadow: 0 10px 22px rgba(0, 0, 0, 0.12);
+          box-shadow: 0 14px 28px rgba(15, 23, 42, 0.12);
         }
 
-        .apartments-card.viewed {
-          opacity: 0.82;
+        .apartment-card.viewed {
+          opacity: 0.88;
         }
 
-        .image-wrapper {
+        .apartment-image-wrap {
           position: relative;
           overflow: hidden;
         }
 
-        .card-img-top {
+        .apartment-image {
+          width: 100%;
+          height: 220px;
+          object-fit: cover;
           transition: transform 0.25s ease;
         }
 
-        .apartments-card:hover .card-img-top {
-          transform: scale(1.03);
-        }
-
-        .viewed-img {
-          filter: grayscale(35%);
-          transition: filter 0.2s ease, transform 0.25s ease;
-        }
-
-        .apartments-card:hover .viewed-img {
-          filter: grayscale(15%);
+        .apartment-card:hover .apartment-image {
           transform: scale(1.03);
         }
 
         .viewed-badge {
           position: absolute;
-          left: 10px;
-          top: 10px;
-          background: rgba(17, 24, 39, 0.68);
+          top: 12px;
+          left: 12px;
+          background: rgba(17, 24, 39, 0.75);
           color: #fff;
           font-size: 12px;
-          font-weight: 600;
+          font-weight: 700;
           padding: 6px 10px;
           border-radius: 999px;
-          backdrop-filter: blur(2px);
-          pointer-events: none;
-          z-index: 2;
         }
 
-        .favorite-button {
-          transition: transform 0.15s ease;
-          text-decoration: none !important;
+        .favorite-btn {
+          position: absolute;
+          top: 12px;
+          right: 12px;
+          width: 42px;
+          height: 42px;
+          border-radius: 50%;
+          border: none;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
         }
 
-        .favorite-button:hover {
-          transform: scale(1.12);
+        .favorite-empty {
+          font-size: 20px;
+          color: #6b7280;
         }
 
-        .favorite-icon-empty {
-          fill: none !important;
-          stroke: #bdc3c7 !important;
-          stroke-width: 30 !important;
+        .favorite-filled {
+          font-size: 20px;
+          color: #ef4444;
         }
 
-        .favorite-icon-filled {
-          fill: #e74c3c !important;
+        .apartment-body {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+
+        .apartment-price {
+          font-size: 1.25rem;
+          font-weight: 800;
+          color: #111827;
+        }
+
+        .apartment-title {
+          margin: 0;
+          font-size: 1rem;
+          font-weight: 700;
+          color: #111827;
+        }
+
+        .apartment-address {
+          color: #4b5563;
+          font-size: 0.95rem;
+          line-height: 1.5;
+          min-height: 44px;
+        }
+
+        .apartment-info-grid {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .info-chip {
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 999px;
+          padding: 7px 12px;
+          font-size: 0.88rem;
+          color: #374151;
+        }
+
+        .empty-apartments-box {
+          border: 1px solid #e5e7eb;
+          border-radius: 18px;
+          background: #fff;
+          padding: 40px 20px;
+          text-align: center;
+          color: #6b7280;
+        }
+
+        .empty-apartments-box h4 {
+          color: #111827;
+          margin-bottom: 10px;
+          font-weight: 700;
+        }
+
+        .empty-icon {
+          font-size: 32px;
+          margin-bottom: 14px;
+          color: #9ca3af;
         }
       `}</style>
 

@@ -8,6 +8,8 @@ import {
   Alert,
   Row,
   Col,
+  InputGroup,
+  Badge,
 } from "react-bootstrap";
 import { Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
@@ -15,6 +17,7 @@ import Apartments from "./Apartments";
 import cityscape from "../assets/city-main.svg";
 import axios from "axios";
 import { API_BASE_URL } from "../services/api";
+import { FaSearch, FaFilter, FaTimes } from "react-icons/fa";
 
 const normalizeList = (x) => {
   if (!x) return [];
@@ -48,23 +51,14 @@ const emptyFilterForm = {
 
 const normalizeAddressInput = (value) => {
   if (!value) return "";
-
-  return value
-    .replace(/\s+/g, " ")
-    .replace(/\s*,\s*/g, ", ")
-    .trim();
+  return value.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim();
 };
 
 const validateAddress = (address) => {
   const normalized = normalizeAddressInput(address);
 
-  if (!normalized) {
-    return "Введите адрес";
-  }
-
-  if (normalized.length < 8) {
-    return "Адрес слишком короткий";
-  }
+  if (!normalized) return "Введите адрес";
+  if (normalized.length < 8) return "Адрес слишком короткий";
 
   const parts = normalized
     .split(",")
@@ -103,6 +97,9 @@ const Home = () => {
   const [filterFormData, setFilterFormData] = useState({ ...emptyFilterForm });
   const [filteredApartments, setFilteredApartments] = useState(null);
 
+  const [allApartments, setAllApartments] = useState([]);
+  const [searchValue, setSearchValue] = useState("");
+
   const housingTypes = useMemo(
     () => ["Новостройка", "Вторичное", "Нежилое_помещение"],
     []
@@ -114,13 +111,15 @@ const Home = () => {
         setStatusError(null);
         setRegionsError(null);
 
-        const [statusesRes, regionsRes] = await Promise.all([
+        const [statusesRes, regionsRes, apartmentsRes] = await Promise.all([
           axios.get(`${API_BASE_URL}/api/apartments/statuses`),
           axios.get(`${API_BASE_URL}/api/apartments/regions`),
+          axios.get(`${API_BASE_URL}/api/apartments`),
         ]);
 
         const statusesData = normalizeList(statusesRes.data);
         const regionsData = normalizeList(regionsRes.data);
+        const apartmentsData = normalizeList(apartmentsRes.data);
 
         if (!Array.isArray(statusesData) || statusesData.length === 0) {
           throw new Error("Statuses data is empty");
@@ -132,17 +131,32 @@ const Home = () => {
 
         setStatuses(statusesData);
         setRegions(regionsData);
+        setAllApartments(apartmentsData);
       } catch (err) {
         console.error("Error fetching initial data:", err);
         setStatusError("Не удалось загрузить статусы. Попробуйте позже.");
         setRegionsError("Не удалось загрузить регионы. Попробуйте позже.");
         setStatuses([]);
         setRegions([]);
+        setAllApartments([]);
       }
     };
 
     fetchInitialData();
   }, []);
+
+  useEffect(() => {
+    const fetchApartments = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/api/apartments`);
+        setAllApartments(normalizeList(response.data));
+      } catch (err) {
+        console.error("Error fetching apartments:", err);
+      }
+    };
+
+    fetchApartments();
+  }, [refreshApartments]);
 
   const handleShowAddModal = () => setShowAddModal(true);
 
@@ -333,8 +347,9 @@ const Home = () => {
 
       if (filterFormData.minPrice) params.append("minPrice", filterFormData.minPrice);
       if (filterFormData.maxPrice) params.append("maxPrice", filterFormData.maxPrice);
-      if (filterFormData.address)
+      if (filterFormData.address) {
         params.append("address", normalizeAddressInput(filterFormData.address));
+      }
       if (filterFormData.area) params.append("area", filterFormData.area);
       if (filterFormData.rooms) params.append("rooms", filterFormData.rooms);
       if (filterFormData.floor) params.append("floor", filterFormData.floor);
@@ -358,6 +373,37 @@ const Home = () => {
     setFilteredApartments(null);
     handleCloseFilterModal();
   };
+
+  const apartmentsSource = useMemo(() => {
+    return filteredApartments !== null ? filteredApartments : allApartments;
+  }, [filteredApartments, allApartments]);
+
+  const searchedApartments = useMemo(() => {
+    const query = searchValue.trim().toLowerCase();
+    const list = normalizeList(apartmentsSource);
+
+    if (!query) return list;
+
+    return list.filter((apartment) => {
+      const address = String(apartment.address || "").toLowerCase();
+      const region = String(apartment.region?.name || "").toLowerCase();
+      const housingType = String(apartment.housingType || "")
+        .replaceAll("_", " ")
+        .toLowerCase();
+      const rooms = String(apartment.rooms || "");
+      const floor = String(apartment.floor || "");
+      const status = String(apartment.status?.name || "").toLowerCase();
+
+      return (
+        address.includes(query) ||
+        region.includes(query) ||
+        housingType.includes(query) ||
+        rooms.includes(query) ||
+        floor.includes(query) ||
+        status.includes(query)
+      );
+    });
+  }, [apartmentsSource, searchValue]);
 
   return (
     <div>
@@ -392,9 +438,6 @@ const Home = () => {
                 <Nav.Link as={Link} to="/admin/reviews" className="sub-nav-link">
                   Отзывы
                 </Nav.Link>
-                <Nav.Link as={Button} onClick={handleShowFilterModal} className="sub-nav-link">
-                  Фильтры
-                </Nav.Link>
               </>
             ) : (
               <>
@@ -404,10 +447,6 @@ const Home = () => {
 
                 <Nav.Link as={Link} to="/my-apartments" className="sub-nav-link">
                   Мои квартиры
-                </Nav.Link>
-
-                <Nav.Link as={Button} onClick={handleShowFilterModal} className="sub-nav-link">
-                  Фильтры
                 </Nav.Link>
 
                 {user.role === "Realtor" ? (
@@ -453,11 +492,7 @@ const Home = () => {
                 )}
               </>
             )
-          ) : (
-            <Nav.Link as={Button} onClick={handleShowFilterModal} className="sub-nav-link">
-              Фильтры
-            </Nav.Link>
-          )}
+          ) : null}
         </Nav>
       </Container>
 
@@ -799,89 +834,81 @@ const Home = () => {
 
       <div id="apartments-section">
         <Container className="my-5">
-          <h1 className="mb-4" style={{ textAlign: "center" }}>
-            Доступные квартиры
-          </h1>
+          <div className="apartments-panel">
+            <div className="apartments-panel-left">
+              <h1 className="apartments-heading">Доступные квартиры</h1>
+              <div className="apartments-subinfo">
+                <span className="results-pill">
+                  Найдено: <strong>{searchedApartments.length}</strong>
+                </span>
+
+                {filteredApartments !== null && (
+                  <Badge bg="primary" pill className="active-filter-badge">
+                    Фильтры применены
+                  </Badge>
+                )}
+              </div>
+            </div>
+
+            <div className="apartments-panel-right">
+              <div className="search-row">
+                <InputGroup className="search-group">
+                  <InputGroup.Text className="search-icon-box">
+                    <FaSearch />
+                  </InputGroup.Text>
+
+                  <Form.Control
+                    value={searchValue}
+                    onChange={(e) => setSearchValue(e.target.value)}
+                    placeholder="Адрес, регион, тип жилья, комнаты, этаж..."
+                    className="apartments-search-input"
+                  />
+
+                  {searchValue && (
+                    <Button
+                      type="button"
+                      variant="outline-secondary"
+                      className="search-clear-btn"
+                      onClick={() => setSearchValue("")}
+                    >
+                      <FaTimes />
+                    </Button>
+                  )}
+                </InputGroup>
+
+                <Button
+                  type="button"
+                  className="pretty-filter-btn"
+                  onClick={handleShowFilterModal}
+                >
+                  <FaFilter className="me-2" />
+                  Фильтры
+                </Button>
+
+                {(filteredApartments !== null || searchValue) && (
+                  <Button
+                    type="button"
+                    variant="outline-secondary"
+                    className="pretty-reset-btn"
+                    onClick={() => {
+                      setSearchValue("");
+                      setFilteredApartments(null);
+                      setFilterFormData({ ...emptyFilterForm });
+                    }}
+                  >
+                    Сбросить
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <Apartments
             refresh={refreshApartments}
-            filteredApartments={filteredApartments}
+            filteredApartments={searchedApartments}
           />
         </Container>
       </div>
-
-      <style>{`
-        .compact-modal .modal-dialog {
-          max-width: 640px;
-        }
-
-        .filter-modal .modal-dialog {
-          max-width: 560px;
-        }
-
-        .compact-modal .modal-content,
-        .filter-modal .modal-content {
-          border: none;
-          border-radius: 18px;
-          overflow: hidden;
-          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
-        }
-
-        .compact-modal .modal-header,
-        .filter-modal .modal-header {
-          border-bottom: 1px solid #eef2f7;
-          padding: 18px 22px 14px;
-          background: #ffffff;
-        }
-
-        .compact-modal .modal-title,
-        .filter-modal .modal-title {
-          font-weight: 700;
-          color: #1f2937;
-        }
-
-        .compact-modal .modal-body,
-        .filter-modal .modal-body {
-          padding: 20px 22px 22px;
-          background: #ffffff;
-          max-height: 75vh;
-          overflow-y: auto;
-        }
-
-        .modal-actions {
-          display: flex;
-          gap: 10px;
-          flex-wrap: wrap;
-        }
-
-        .modal-actions .btn {
-          min-width: 130px;
-          border-radius: 10px;
-          font-weight: 600;
-          padding: 10px 16px;
-        }
-
-        @media (max-width: 768px) {
-          .compact-modal .modal-dialog,
-          .filter-modal .modal-dialog {
-            max-width: calc(100% - 20px);
-            margin: 10px auto;
-          }
-
-          .compact-modal .modal-body,
-          .filter-modal .modal-body {
-            padding: 16px;
-            max-height: 78vh;
-          }
-
-          .modal-actions {
-            flex-direction: column;
-          }
-
-          .modal-actions .btn {
-            width: 100%;
-          }
-        }
-      `}</style>
     </div>
   );
 };

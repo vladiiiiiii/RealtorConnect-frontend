@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=SF+Pro+Display:wght@400;500;600&display=swap');
+
 body {
-  background-color: #f5e9ea; /* Светло-розовый фон */
+  background-color: #f5e9ea;
   margin: 0;
   font-family: 'Arial', sans-serif;
 }
@@ -11,14 +12,14 @@ body {
 }
 
 .navbar-brand {
-  margin-left: 15px; /* Отступ слева для логотипа */
+  margin-left: 15px;
   text-align: left;
 }
 
 .nav-buttons .btn {
   margin-left: 30px;
   margin-right: 90px;
-  background-color: #414147; /* Фиолетовый цвет кнопок */
+  background-color: #414147;
   border: none;
   border-radius: 20px;
   padding: 6px 59px;
@@ -37,8 +38,8 @@ body {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: flex-start; /* Выравниваем элементы слева */
-  height: calc(100vh - 80px); /* Учитываем высоту навбара */
+  justify-content: flex-start;
+  height: calc(100vh - 80px);
   overflow: hidden;
 }
 
@@ -46,12 +47,12 @@ body {
   width: 573px;
   height: 854px;
   position: absolute;
-  left: 15px; /* Отступ слева */
+  left: 15px;
   top: 0;
-  object-fit: cover; /* Сохраняем пропорции изображения */
+  object-fit: cover;
   z-index: 0;
-  opacity: 0; /* Начальная непрозрачность */
-  animation: slideInFromLeft 1s ease-out forwards; /* Анимация появления слева */
+  opacity: 0;
+  animation: slideInFromLeft 1s ease-out forwards;
 }
 
 @keyframes slideInFromLeft {
@@ -67,9 +68,9 @@ body {
 
 .hero-text {
   position: relative;
-  margin-left: 45%; /* Отступаем от изображения */
+  margin-left: 45%;
   color: #333;
-  z-index: 1; /* Текст поверх полос */
+  z-index: 1;
 }
 
 .title-wrapper {
@@ -85,9 +86,9 @@ body {
   font-style: normal;
   font-weight: 400;
   line-height: normal;
-  color: #464453; /* Фиолетовый цвет заголовка */
-  opacity: 0; /* Начальная непрозрачность для анимации */
-  animation: fadeInSlideDown 0.8s ease-out forwards; /* Анимация появления */
+  color: #464453;
+  opacity: 0;
+  animation: fadeInSlideDown 0.8s ease-out forwards;
 }
 
 .title-connect {
@@ -97,20 +98,19 @@ body {
   font-weight: 400;
   line-height: normal;
   color: #000000;
-  margin: 20px 0 0 350px; /* Добавляем отступ сверху для смещения вниз */
-  opacity: 0; /* Начальная непрозрачность для анимации */
-  animation: fadeInSlideDown 0.8s ease-out 0.3s forwards; /* Анимация с задержкой */
+  margin: 20px 0 0 350px;
+  opacity: 0;
+  animation: fadeInSlideDown 0.8s ease-out 0.3s forwards;
 }
 
 .hero-text p {
   font-size: 44px;
   color: #666;
   margin-top: 50px;
-  opacity: 0; /* Начальная непрозрачность для анимации */
-  animation: fadeIn 1s ease-out 0.6s forwards; /* Анимация с большей задержкой */
+  opacity: 0;
+  animation: fadeIn 1s ease-out 0.6s forwards;
 }
 
-/* Анимация: Появление с легким сдвигом сверху вниз */
 @keyframes fadeInSlideDown {
   0% {
     opacity: 0;
@@ -122,7 +122,6 @@ body {
   }
 }
 
-/* Анимация: Простое появление (fade-in) */
 @keyframes fadeIn {
   0% {
     opacity: 0;
@@ -133,16 +132,16 @@ body {
 }
 
 .btn-purple {
-  background-color: #8a2be2 !important; /* Фиолетовый цвет */
+  background-color: #8a2be2 !important;
   border: none !important;
   color: white !important;
 }
 
 .btn-purple:hover {
-  background-color: #6a1bbd !important; /* Более темный фиолетовый при наведении */
+  background-color: #6a1bbd !important;
 }
 
-/* Стили для страницы квартир */
+/* старые карточки */
 .apartments-card {
   border: none;
   border-radius: 10px;
@@ -159,7 +158,7 @@ body {
 .apartments-card img:hover {
   transform: scale(1.05);
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
-  filter: brightness(90%); /* Легкое затемнение */
+  filter: brightness(90%);
   transition: transform 0.3s ease;
 }
 
@@ -168,15 +167,14 @@ body {
 }
 
 .apartments-container {
-  max-height: 80vh; /* Ограничиваем высоту */
-  overflow-y: auto; /* Добавляем вертикальную прокрутку */
+  max-height: 80vh;
+  overflow-y: auto;
   padding: 20px;
   border: 1px solid #ddd;
   border-radius: 8px;
   background-color: #f9f9f9;
 }
 
-/* Уточняем стиль для кнопок в карточках, исключая влияние на иконки */
 .apartments-card .btn:not(.favorite-button) {
   background-color: #6c5ce7;
   border: none;
@@ -189,75 +187,76 @@ body {
   background-color: #5a4bd6;
 }
 
+/* верхние кнопки-меню */
 .sub-nav-link {
   font-family: 'Merriweather';
   font-size: 18px;
-  display: inline-block; /* Делает элемент блочным, чтобы он выглядел как кнопка */
-  background-color: #737684 !important; /* Основной цвет кнопки */
-  color: white !important; /* Цвет текста */
-  border-radius: 20px !important; /* Закругленные углы */
-  padding: 8px; /* Внутренние отступы */
-  text-decoration: none; /* Убираем подчеркивание */
-  font-size: 18px; /* Размер текста */
-  text-align: center; /* Центрируем текст */
-  width: 203px; /* Ширина кнопки */
-  height: 42px; /* Высота кнопки */
-  line-height: 26px; /* Центрирование текста по вертикали */
-  transition: background-color 0.3s; /* Плавный переход при наведении */
-  margin: 0 auto; /* Центрирование кнопки */
-  border-color: #000000 !important; /* Цвет рамки */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #737684 !important;
+  color: white !important;
+  border-radius: 20px !important;
+  padding: 8px 14px !important;
+  text-decoration: none;
+  text-align: center;
+  min-width: 203px;
+  min-height: 42px;
+  line-height: 26px;
+  transition: background-color 0.3s, transform 0.2s;
+  margin: 0 auto;
+  border: none !important;
 }
 
 .sub-nav-link:hover {
-  background-color: #070708 !important; /* Цвет кнопки при наведении */
+  background-color: #070708 !important;
+  color: #fff !important;
 }
 
-/* Стили для страницы профиля */
-
-/* Анимация текста в карточке */
-.apartments-card .card-body h5, /* Заголовок */
-.apartments-card .card-body p { /* Текст */
-  transition: transform 0.3s ease, color 0.3s ease; /* Плавный переход для анимации */
+.apartments-card .card-body h5,
+.apartments-card .card-body p {
+  transition: transform 0.3s ease, color 0.3s ease;
 }
 
 .apartments-card:hover .card-body h5 {
-  transform: translateY(-5px); /* Поднимаем заголовок вверх */
-  color: #000000; /* Меняем цвет заголовка при наведении */
+  transform: translateY(-5px);
+  color: #000000;
 }
 
 .apartments-card:hover .card-body p {
-  transform: translateY(-3px); /* Поднимаем текст вверх */
-  color: #000000; /* Меняем цвет текста при наведении */
+  transform: translateY(-3px);
+  color: #000000;
 }
 
+/* профиль */
 .profile-container {
   margin-top: 50px;
   padding: 30px;
-  background-color: #ffffff; /* Белый фон для чистоты */
+  background-color: #ffffff;
   border-radius: 15px;
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05); /* Мягкая тень */
-  max-width: 900px; /* Ограничиваем ширину */
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.05);
+  max-width: 900px;
   margin-left: auto;
   margin-right: auto;
-  border: 1px solid #e0e0e0; /* Легкая рамка */
+  border: 1px solid #e0e0e0;
 }
 
 .profile-image {
   border-radius: 10px;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  transition: transform 0.3s ease; /* Плавное увеличение при наведении */
+  transition: transform 0.3s ease;
 }
 
 .profile-image:hover {
-  transform: scale(1.02); /* Легкое увеличение при наведении */
+  transform: scale(1.02);
 }
 
 .profile-details {
   padding: 20px;
-  background-color: #fafafa; /* Очень светлый фон для контраста */
+  background-color: #fafafa;
   border-radius: 10px;
   border: 1px solid #e8e8e8;
-  font-family: 'Merriweather', serif; /* Шрифт для элегантности */
+  font-family: 'Merriweather', serif;
 }
 
 .profile-details h2 {
@@ -265,7 +264,7 @@ body {
   font-weight: 700;
   color: #333;
   margin-bottom: 20px;
-  border-bottom: 2px solid #000000; /* Линия под заголовком для акцента */
+  border-bottom: 2px solid #000000;
   padding-bottom: 8px;
   display: inline-block;
 }
@@ -274,17 +273,16 @@ body {
   font-size: 18px;
   color: #555;
   margin: 10px 0;
-  line-height: 1.6; /* Увеличиваем межстрочный интервал для читаемости */
+  line-height: 1.6;
 }
 
 .profile-details p strong {
   color: #333;
-  font-weight: 600; /* Полужирный текст для меток */
+  font-weight: 600;
 }
 
-/* Стили для модального окна */
+/* базовые модалки */
 .modal-content {
-  
   border-radius: 15px;
   border: none;
   box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
@@ -296,7 +294,6 @@ body {
 }
 
 .modal-title {
-  
   font-family: 'Merriweather', serif;
   font-size: 24px;
   color: #333;
@@ -304,13 +301,13 @@ body {
 
 .modal-body {
   padding: 30px;
+  overflow-wrap: break-word;
 }
 
 .modal-body .form-label {
   font-family: 'Merriweather', serif;
   font-size: 16px;
   color: #555;
-  
 }
 
 .modal-body .form-control {
@@ -319,7 +316,6 @@ body {
   padding: 10px;
   font-size: 16px;
   transition: border-color 0.3s ease;
-  
 }
 
 .modal-body .form-control:focus {
@@ -340,24 +336,23 @@ body {
   background-color: #6a1bbd;
 }
 
-/* Уточняем стили для SVG, чтобы избежать нежелательного наследования */
+/* избранное */
 .apartments-card .btn.favorite-button svg {
-  fill: none; /* По умолчанию убираем заливку, но позволяем переопределить */
+  fill: none;
 }
 
-/* Уточняем, чтобы не мешать стилям иконок */
 .favorite-button svg.favorite-icon-empty {
   fill: none !important;
 }
 
 .favorite-button svg.favorite-icon-filled {
-  fill: #e74c3c !important; /* Красный цвет для заполненного сердца */
+  fill: #e74c3c !important;
 }
 
 .favorite-button::before {
   content: '';
   position: absolute;
-  bottom: calc(100% + 5px); /* Чуть ниже подсказки */
+  bottom: calc(100% + 5px);
   left: 50%;
   transform: translateX(-50%);
   border-left: 5px solid transparent;
@@ -373,7 +368,7 @@ body {
   visibility: visible;
 }
 
-/* Стили для страницы деталей квартиры */
+/* детали квартиры */
 .apartment-details h1 {
   font-size: 2rem;
   font-weight: bold;
@@ -391,6 +386,7 @@ body {
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+/* delete modal */
 .custom-delete-modal .modal-content {
   border-radius: 15px;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
@@ -424,56 +420,7 @@ body {
   color: inherit;
 }
 
-/* Адаптивность */
-@media (max-width: 768px) {
-  .hero-section {
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    text-align: center;
-  }
-
-  .hero-image {
-    position: static;
-    width: 100%;
-    height: 50vh;
-    left: 0;
-    margin-bottom: 20px;
-  }
-
-  .hero-text {
-    margin-left: 0;
-    padding: 20px;
-  }
-
-  .title-realtor,
-  .title-connect {
-    font-size: 32px;
-  }
-
-  .title-connect {
-    margin-left: 20px; /* Уменьшаем смещение на мобильных */
-  }
-
-  .hero-text p {
-    font-size: 16px;
-  }
-
-  .nav-buttons .btn {
-    margin: 5px 0;
-    width: 100%;
-  }
-
-  .hero-section::before {
-    left: 0;
-    width: 100%;
-  }
-}
-
-/* =========================
-   КРАСИВЫЕ КОМПАКТНЫЕ МОДАЛКИ
-   ========================= */
-
+/* красивые модалки */
 .compact-modal .modal-dialog {
   max-width: 640px;
 }
@@ -486,9 +433,14 @@ body {
   max-width: 560px;
 }
 
+.filter-modal .modal-dialog {
+  max-width: 560px;
+}
+
 .compact-modal .modal-content,
 .small-modal .modal-content,
-.password-modal .modal-content {
+.password-modal .modal-content,
+.filter-modal .modal-content {
   border: none;
   border-radius: 20px;
   overflow: hidden;
@@ -498,7 +450,8 @@ body {
 
 .compact-modal .modal-header,
 .small-modal .modal-header,
-.password-modal .modal-header {
+.password-modal .modal-header,
+.filter-modal .modal-header {
   padding: 18px 22px 14px;
   border-bottom: 1px solid #ececec;
   background: linear-gradient(180deg, #ffffff 0%, #fcfcfc 100%);
@@ -506,7 +459,8 @@ body {
 
 .compact-modal .modal-title,
 .small-modal .modal-title,
-.password-modal .modal-title {
+.password-modal .modal-title,
+.filter-modal .modal-title {
   font-family: 'Merriweather', serif;
   font-size: 22px;
   font-weight: 700;
@@ -515,7 +469,8 @@ body {
 
 .compact-modal .modal-body,
 .small-modal .modal-body,
-.password-modal .modal-body {
+.password-modal .modal-body,
+.filter-modal .modal-body {
   padding: 20px 22px 22px;
   background: #ffffff;
   max-height: 75vh;
@@ -524,7 +479,8 @@ body {
 
 .compact-modal .modal-footer,
 .small-modal .modal-footer,
-.password-modal .modal-footer {
+.password-modal .modal-footer,
+.filter-modal .modal-footer {
   padding: 16px 22px 20px;
   border-top: 1px solid #ececec;
   background: #fff;
@@ -537,7 +493,9 @@ body {
 .small-modal .form-control,
 .small-modal .form-select,
 .password-modal .form-control,
-.password-modal .form-select {
+.password-modal .form-select,
+.filter-modal .form-control,
+.filter-modal .form-select {
   min-height: 46px;
   border-radius: 12px !important;
   border: 1px solid #d8dbe3 !important;
@@ -549,7 +507,8 @@ body {
 
 .compact-modal textarea.form-control,
 .small-modal textarea.form-control,
-.password-modal textarea.form-control {
+.password-modal textarea.form-control,
+.filter-modal textarea.form-control {
   min-height: 110px;
   resize: vertical;
 }
@@ -561,14 +520,17 @@ body {
 .small-modal .form-control:focus,
 .small-modal .form-select:focus,
 .password-modal .form-control:focus,
-.password-modal .form-select:focus {
+.password-modal .form-select:focus,
+.filter-modal .form-control:focus,
+.filter-modal .form-select:focus {
   border-color: #8a2be2 !important;
   box-shadow: 0 0 0 0.2rem rgba(138, 43, 226, 0.14) !important;
 }
 
 .compact-modal .form-label,
 .small-modal .form-label,
-.password-modal .form-label {
+.password-modal .form-label,
+.filter-modal .form-label {
   font-weight: 600;
   color: #3b3f4a;
   margin-bottom: 8px;
@@ -601,27 +563,31 @@ body {
 
 .compact-modal .btn-primary,
 .small-modal .btn-primary,
-.password-modal .btn-primary {
+.password-modal .btn-primary,
+.filter-modal .btn-primary {
   background: #6f5ef7;
   border: none;
 }
 
 .compact-modal .btn-primary:hover,
 .small-modal .btn-primary:hover,
-.password-modal .btn-primary:hover {
+.password-modal .btn-primary:hover,
+.filter-modal .btn-primary:hover {
   background: #5d4ee0;
 }
 
 .compact-modal .btn-outline-secondary,
 .small-modal .btn-outline-secondary,
-.password-modal .btn-outline-secondary {
+.password-modal .btn-outline-secondary,
+.filter-modal .btn-outline-secondary {
   border-color: #ced3dd;
   color: #4a5160;
 }
 
 .compact-modal .btn-outline-secondary:hover,
 .small-modal .btn-outline-secondary:hover,
-.password-modal .btn-outline-secondary:hover {
+.password-modal .btn-outline-secondary:hover,
+.filter-modal .btn-outline-secondary:hover {
   background: #f3f4f7;
   color: #252932;
   border-color: #c8cdd8;
@@ -629,7 +595,8 @@ body {
 
 .compact-modal .alert,
 .small-modal .alert,
-.password-modal .alert {
+.password-modal .alert,
+.filter-modal .alert {
   border-radius: 12px;
   font-size: 14px;
   margin-bottom: 16px;
@@ -637,7 +604,8 @@ body {
 
 .compact-modal .btn-close,
 .small-modal .btn-close,
-.password-modal .btn-close {
+.password-modal .btn-close,
+.filter-modal .btn-close {
   box-shadow: none !important;
 }
 
@@ -676,24 +644,194 @@ body {
   min-height: 42px;
 }
 
-/* чтобы модалки не были "во весь экран" из-за старых глобальных стилей */
-.modal-body {
-  overflow-wrap: break-word;
+/* новый блок квартир */
+.apartments-panel {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 18px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  padding: 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
 }
 
-/* адаптив */
+.apartments-panel-left {
+  min-width: 220px;
+}
+
+.apartments-heading {
+  margin: 0 0 8px 0;
+  text-align: left;
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: #111827;
+}
+
+.apartments-subinfo {
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.results-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  color: #374151;
+  font-weight: 500;
+}
+
+.active-filter-badge {
+  padding: 8px 12px !important;
+  font-size: 0.85rem;
+}
+
+.apartments-panel-right {
+  width: 100%;
+  max-width: 720px;
+}
+
+.search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.search-group {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.search-icon-box {
+  background: #f8fafc !important;
+  color: #6b7280 !important;
+  border: 1px solid #dbe3ee !important;
+  border-right: none !important;
+  border-radius: 14px 0 0 14px !important;
+  padding: 0 14px;
+}
+
+.apartments-search-input {
+  min-height: 48px;
+  border: 1px solid #dbe3ee !important;
+  border-left: none !important;
+  box-shadow: none !important;
+  font-size: 0.98rem;
+}
+
+.apartments-search-input:focus {
+  box-shadow: none !important;
+  border-color: #c7d2fe !important;
+}
+
+.search-clear-btn {
+  border-radius: 0 14px 14px 0 !important;
+  min-width: 52px;
+  border: 1px solid #dbe3ee !important;
+  border-left: none !important;
+}
+
+.pretty-filter-btn {
+  border: none !important;
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, #737684, #5f6372) !important;
+  color: #fff !important;
+  font-weight: 700 !important;
+  padding: 10px 18px !important;
+  box-shadow: 0 8px 20px rgba(99, 102, 114, 0.20);
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.pretty-filter-btn:hover {
+  background: linear-gradient(135deg, #5f6372, #4d515f) !important;
+  color: #fff !important;
+  transform: translateY(-1px);
+}
+
+.pretty-reset-btn {
+  border-radius: 14px !important;
+  font-weight: 600 !important;
+  padding: 10px 16px !important;
+  border-color: #d1d5db !important;
+  color: #374151 !important;
+  background: #fff !important;
+  white-space: nowrap;
+  flex: 0 0 auto;
+}
+
+.pretty-reset-btn:hover {
+  background: #f3f4f6 !important;
+  color: #111827 !important;
+}
+
 @media (max-width: 768px) {
+  .hero-section {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+  }
+
+  .hero-image {
+    position: static;
+    width: 100%;
+    height: 50vh;
+    left: 0;
+    margin-bottom: 20px;
+  }
+
+  .hero-text {
+    margin-left: 0;
+    padding: 20px;
+  }
+
+  .title-realtor,
+  .title-connect {
+    font-size: 32px;
+  }
+
+  .title-connect {
+    margin-left: 20px;
+  }
+
+  .hero-text p {
+    font-size: 16px;
+  }
+
+  .nav-buttons .btn {
+    margin: 5px 0;
+    width: 100%;
+  }
+
+  .hero-section::before {
+    left: 0;
+    width: 100%;
+  }
+
   .compact-modal .modal-dialog,
   .small-modal .modal-dialog,
   .password-modal .modal-dialog,
-  .custom-delete-modal .modal-dialog {
+  .custom-delete-modal .modal-dialog,
+  .filter-modal .modal-dialog {
     max-width: calc(100% - 20px);
     margin: 10px auto;
   }
 
   .compact-modal .modal-body,
   .small-modal .modal-body,
-  .password-modal .modal-body {
+  .password-modal .modal-body,
+  .filter-modal .modal-body {
     padding: 16px;
     max-height: 80vh;
   }
@@ -701,14 +839,16 @@ body {
   .compact-modal .modal-header,
   .small-modal .modal-header,
   .password-modal .modal-header,
-  .custom-delete-modal .modal-header {
+  .custom-delete-modal .modal-header,
+  .filter-modal .modal-header {
     padding: 16px;
   }
 
   .compact-modal .modal-footer,
   .small-modal .modal-footer,
   .password-modal .modal-footer,
-  .custom-delete-modal .modal-footer {
+  .custom-delete-modal .modal-footer,
+  .filter-modal .modal-footer {
     padding: 16px;
   }
 
@@ -717,6 +857,24 @@ body {
   }
 
   .modal-actions .btn {
+    width: 100%;
+  }
+
+  .apartments-panel {
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .apartments-panel-right {
+    max-width: 100%;
+  }
+
+  .search-row {
+    flex-wrap: wrap;
+  }
+
+  .pretty-filter-btn,
+  .pretty-reset-btn {
     width: 100%;
   }
 }

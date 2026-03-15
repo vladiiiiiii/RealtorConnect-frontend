@@ -10,9 +10,11 @@ const API = axios.create({
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
+
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
     return config;
   },
   (error) => Promise.reject(error)
@@ -30,6 +32,7 @@ export const adminLogin = (email, password) =>
 export const registerUser = (userData, role) => {
   const endpoint =
     role === "Client" ? "/Auth/register-client" : "/Auth/register-realtor";
+
   return API.post(endpoint, userData);
 };
 
@@ -38,7 +41,8 @@ export const registerUser = (userData, role) => {
 // --------------------
 export const getMyProfile = () => API.get("/Profile/me");
 
-export const updateMyProfile = (payload) => API.put("/Profile/me", payload);
+export const updateMyProfile = (payload) =>
+  API.put("/Profile/me", payload);
 
 export const uploadMyProfilePhoto = (formData) =>
   API.post("/Profile/me/upload-photo", formData, {
@@ -62,13 +66,16 @@ export const getPublicClientProfile = (id) =>
 // --------------------
 export const getApartments = () => API.get("/Apartments");
 
-export const getApartmentById = (id) => API.get(`/Apartments/${id}`);
+export const getApartmentById = (id) =>
+  API.get(`/Apartments/${id}`);
 
 export const getMyApartments = (completed = null) => {
   const params = {};
+
   if (completed !== null && completed !== undefined) {
     params.completed = completed;
   }
+
   return API.get("/Apartments/my-apartments", { params });
 };
 
@@ -76,12 +83,14 @@ export const getStatuses = () => API.get("/Apartments/statuses");
 
 export const getRegions = () => API.get("/Apartments/regions");
 
-export const addApartment = (apartment) => API.post("/Apartments", apartment);
+export const addApartment = (apartment) =>
+  API.post("/Apartments", apartment);
 
 export const updateApartment = (id, apartment) =>
   API.put(`/Apartments/${id}`, apartment);
 
-export const deleteApartment = (id) => API.delete(`/Apartments/${id}`);
+export const deleteApartment = (id) =>
+  API.delete(`/Apartments/${id}`);
 
 export const completeApartment = (id) =>
   API.patch(`/Apartments/${id}/complete`, {});
@@ -142,10 +151,11 @@ export const getClientProfileForRealtor = (clientId) =>
 export const addApartmentView = (apartmentId) =>
   API.post(`/apartment-views/${apartmentId}`);
 
-export const getViewedApartmentIds = () => API.get("/apartment-views");
+export const getViewedApartmentIds = () =>
+  API.get("/apartment-views");
 
 // --------------------
-// REVIEWS (PUBLIC + CREATE)
+// REVIEWS
 // --------------------
 export const getApprovedReviews = (targetType, targetId) =>
   API.get(`/reviews/${targetType}/${targetId}`);
@@ -153,13 +163,41 @@ export const getApprovedReviews = (targetType, targetId) =>
 export const getReviewsSummary = (targetType, targetId) =>
   API.get(`/reviews/${targetType}/${targetId}/summary`);
 
-export const createReview = (payload) => API.post("/reviews", payload);
+export const getReviewApartments = (targetType, targetId) =>
+  API.get(`/reviews/${targetType}/${targetId}/apartments`);
 
-// --------------------
-// REVIEWS (UPDATE / DELETE)
-// --------------------
-export const updateReview = (reviewId, payload) =>
-  API.put(`/reviews/${reviewId}`, payload);
+export const createReview = ({
+  targetUserType,
+  targetUserId,
+  rating,
+  comment = null,
+  dealStatus,
+  apartmentId = null,
+}) =>
+  API.post("/reviews", {
+    targetUserType,
+    targetUserId,
+    rating,
+    comment,
+    dealStatus,
+    apartmentId,
+  });
+
+export const updateReview = (
+  reviewId,
+  {
+    rating,
+    comment = null,
+    dealStatus,
+    apartmentId = null,
+  }
+) =>
+  API.put(`/reviews/${reviewId}`, {
+    rating,
+    comment,
+    dealStatus,
+    apartmentId,
+  });
 
 export const deleteReview = (reviewId) =>
   API.delete(`/reviews/${reviewId}`);
@@ -170,7 +208,8 @@ export const deleteReview = (reviewId) =>
 export const adminCreateGroup = (payload) =>
   API.post("/Admin/groups", payload);
 
-export const adminGetGroups = () => API.get("/Admin/groups");
+export const adminGetGroups = () =>
+  API.get("/Admin/groups");
 
 export const adminDeleteGroup = (groupId) =>
   API.delete(`/Admin/groups/${groupId}`);
@@ -184,7 +223,8 @@ export const adminRemoveRealtorFromGroup = (groupId, realtorId) =>
 export const adminGetRealtorsInGroup = (groupId) =>
   API.get(`/Admin/groups/${groupId}/realtors`);
 
-export const adminGetJoinRequests = () => API.get("/Admin/join-requests");
+export const adminGetJoinRequests = () =>
+  API.get("/Admin/join-requests");
 
 export const adminApproveJoinRequest = (requestId) =>
   API.post(`/Admin/join-requests/${requestId}/approve`, {});
@@ -192,21 +232,30 @@ export const adminApproveJoinRequest = (requestId) =>
 export const adminRejectJoinRequest = (requestId) =>
   API.post(`/Admin/join-requests/${requestId}/reject`, {});
 
-export const adminGetUsers = () => API.get("/Admin/users");
+export const adminGetUsers = () =>
+  API.get("/Admin/users");
 
-export const adminGetAllApartments = () => API.get("/Admin/apartments");
+export const adminGetAllApartments = () =>
+  API.get("/Admin/apartments");
 
 // --------------------
 // ADMIN REVIEWS MODERATION
 // --------------------
 export const adminGetReviews = (status = "pending") =>
-  API.get("/admin/reviews", { params: { status } });
+  API.get("/admin/reviews", {
+    params: { status },
+  });
 
 export const adminApproveReview = (reviewId) =>
   API.post(`/admin/reviews/${reviewId}/approve`, {});
 
-export const adminRejectReview = (reviewId, rejectReason) =>
-  API.post(`/admin/reviews/${reviewId}/reject`, { rejectReason });
+export const adminRejectReview = (reviewId, rejectReason = null) =>
+  API.post(`/admin/reviews/${reviewId}/reject`, {
+    rejectReason,
+  });
+
+export const adminDeleteReview = (reviewId) =>
+  API.delete(`/admin/reviews/${reviewId}`);
 
 // --------------------
 // DEFAULT EXPORT

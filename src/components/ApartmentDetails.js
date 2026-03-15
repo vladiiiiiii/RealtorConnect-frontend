@@ -448,15 +448,6 @@ const ApartmentDetails = () => {
                 <span>{String(apartment.housingType || "").replaceAll("_", " ")}</span>
               </div>
 
-              <div className="spec-item">
-                <span className="spec-label">Статус видимости:</span>
-                <span>
-                  <Badge bg={apartment.statusId === 1 ? "success" : "secondary"}>
-                    {apartment.status?.name || "—"}
-                  </Badge>
-                </span>
-              </div>
-
               <div className={`spec-item ${isCompleted ? "completed-spec-item" : ""}`}>
                 <span className="spec-label">Объявление:</span>
                 <span className={isCompleted ? "completed-text" : ""}>

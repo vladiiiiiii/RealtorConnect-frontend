@@ -1,38 +1,124 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { Container, Button, Table, Alert } from 'react-bootstrap';
-import { AuthContext } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import axios from 'axios';
-import { FaHome, FaCheck, FaTimes, FaUsers } from 'react-icons/fa';
+import React, { useContext, useEffect, useMemo, useState } from "react";
+import {
+  Container,
+  Button,
+  Table,
+  Alert,
+  Card,
+  Row,
+  Col,
+  Spinner,
+  Badge,
+} from "react-bootstrap";
+import { AuthContext } from "../context/AuthContext";
+import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
+import {
+  FaHome,
+  FaCheck,
+  FaTimes,
+  FaUsers,
+  FaStar,
+  FaSyncAlt,
+  FaEye,
+} from "react-icons/fa";
+
+import {
+  adminApproveJoinRequest,
+  adminGetJoinRequests,
+  adminRejectJoinRequest,
+} from "../services/api";
+
+const AdminNav = () => {
+  const navBtn = { borderRadius: 14, fontWeight: 600 };
+
+  return (
+    <div className="d-flex flex-wrap gap-2">
+      <Link to="/admin/realtors" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaUsers className="me-2" />
+          Риэлторы
+        </Button>
+      </Link>
+
+      <Link to="/admin/groups" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaUsers className="me-2" />
+          Группы
+        </Button>
+      </Link>
+
+      <Link to="/admin/apartments" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          Квартиры
+        </Button>
+      </Link>
+
+      <Link to="/admin/reviews" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaStar className="me-2" />
+          Отзывы
+        </Button>
+      </Link>
+
+      <Link to="/" style={{ textDecoration: "none" }}>
+        <Button variant="outline-secondary" style={navBtn}>
+          <FaHome className="me-2" />
+          На главную
+        </Button>
+      </Link>
+    </div>
+  );
+};
+
+const getStatusVariant = (value) => {
+  const v = String(value || "").toLowerCase();
+  if (v === "approved") return "success";
+  if (v === "rejected") return "danger";
+  return "warning";
+};
+
+const getStatusLabel = (value) => {
+  const v = String(value || "").toLowerCase();
+  if (v === "approved") return "Подтверждён";
+  if (v === "rejected") return "Отклонён";
+  return "На рассмотрении";
+};
 
 const AdminJoinRequests = () => {
   const { user, logout } = useContext(AuthContext);
+
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
+  const [actingId, setActingId] = useState(null);
 
-  const fetchRequests = async () => {
-    if (!user || user.role !== 'Admin') {
-      setError('Доступно только для администраторов.');
-      setLoading(false);
-      return;
-    }
+  const canUse = useMemo(() => user && user.role === "Admin", [user]);
+
+  const loadRequests = async () => {
+    if (!canUse) return;
+
+    setLoading(true);
+    setError("");
 
     try {
-      const response = await axios.get('http://localhost:5000/api/Admin/join-requests', {
-        headers: { Authorization: `Bearer ${user.token}` },
-      });
-      setRequests(response.data || []);
-      setError(null);
+      const res = await adminGetJoinRequests();
+      const list = res.data?.$values || res.data || [];
+      setRequests(Array.isArray(list) ? list : []);
     } catch (err) {
-      console.error('Error fetching requests:', err);
-      if (err.response?.status === 401) {
-        toast.error('Сессия истекла. Пожалуйста, войдите снова.', { position: 'top-right' });
-        logout();
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+      console.error("adminGetJoinRequests error:", err);
+
+      if (err?.response?.status === 401) {
+        toast.error("Сессия истекла. Войдите снова.");
+        logout?.();
+        setError("Сессия истекла. Войдите снова.");
       } else {
-        setError(err.response?.data?.message || 'Не удалось загрузить запросы.');
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data ||
+            err?.message ||
+            "Не удалось загрузить запросы."
+        );
       }
     } finally {
       setLoading(false);
@@ -40,165 +126,233 @@ const AdminJoinRequests = () => {
   };
 
   useEffect(() => {
-    fetchRequests();
-  }, [user]);
+    if (!canUse) return;
+    loadRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUse]);
 
-  const handleApproveRequest = async (requestId) => {
+  const approveRequest = async (requestId) => {
+    setActingId(requestId);
     try {
-      await axios.post(
-        `http://localhost:5000/api/Admin/join-requests/${requestId}/approve`,
-        {},
-        {
-          headers: { Authorization: `Bearer ${user.token}` },
-        }
+      await adminApproveJoinRequest(requestId);
+      toast.success("Запрос подтверждён.");
+      setRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, status: "Approved" } : r))
       );
-
-      setRequests((prev) => prev.filter((r) => r.id !== requestId));
-      toast.success('Запрос подтверждён!', { position: 'top-right' });
     } catch (err) {
-      console.error('Error approving request:', err);
-      toast.error(err.response?.data?.message || 'Ошибка при подтверждении запроса.', {
-        position: 'top-right',
-      });
+      console.error("approve request error:", err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data ||
+          err?.message ||
+          "Ошибка при подтверждении запроса."
+      );
+    } finally {
+      setActingId(null);
     }
   };
 
-  const handleRejectRequest = async (requestId) => {
+  const rejectRequest = async (requestId) => {
+    setActingId(requestId);
     try {
-      await axios.post(
-        `http://localhost:5000/api/Admin/join-requests/${requestId}/reject`,
-        {},
-        {
-          headers: { Authorization: `Bearer ${user.token}` },
-        }
+      await adminRejectJoinRequest(requestId);
+      toast.success("Запрос отклонён.");
+      setRequests((prev) =>
+        prev.map((r) => (r.id === requestId ? { ...r, status: "Rejected" } : r))
       );
-
-      setRequests((prev) => prev.filter((r) => r.id !== requestId));
-      toast.success('Запрос отклонён!', { position: 'top-right' });
     } catch (err) {
-      console.error('Error rejecting request:', err);
-      toast.error(err.response?.data?.message || 'Ошибка при отклонении запроса.', {
-        position: 'top-right',
-      });
+      console.error("reject request error:", err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data ||
+          err?.message ||
+          "Ошибка при отклонении запроса."
+      );
+    } finally {
+      setActingId(null);
     }
   };
 
-  if (!user || user.role !== 'Admin') {
+  if (!canUse) {
     return (
       <Container className="my-5">
-        <Alert variant="danger">Эта страница доступна только для администраторов.</Alert>
-      </Container>
-    );
-  }
-
-  if (loading) {
-    return (
-      <Container className="my-5">
-        <p>Загрузка...</p>
-      </Container>
-    );
-  }
-
-  if (error) {
-    return (
-      <Container className="my-5">
-        <Alert variant="danger">{error}</Alert>
+        <Alert variant="danger">
+          Эта страница доступна только для администраторов.
+        </Alert>
       </Container>
     );
   }
 
   return (
     <Container className="my-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 style={{ fontSize: '2rem', fontWeight: 'bold', color: '#333' }}>
-          Запросы на вступление
-        </h1>
-        <div>
-          <Link to="/admin/realtors">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaUsers className="me-1" /> Риэлторы
-            </Button>
-          </Link>
-          <Link to="/admin/groups">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaUsers className="me-1" /> Группы
-            </Button>
-          </Link>
-          <Link to="/admin/apartments">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              Квартиры
-            </Button>
-          </Link>
-          <Link to="/">
-            <Button
-              variant="outline-secondary"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaHome className="me-1" /> На главную
-            </Button>
-          </Link>
-        </div>
+      <div
+        style={{
+          background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
+          border: "1px solid #e5e7eb",
+          borderRadius: 24,
+          padding: 24,
+          marginBottom: 24,
+          boxShadow: "0 10px 30px rgba(15, 23, 42, 0.05)",
+        }}
+      >
+        <Row className="g-3 align-items-center">
+          <Col lg={6}>
+            <h1 style={{ margin: 0, fontSize: "2rem", fontWeight: 800, color: "#111827" }}>
+              Запросы на вступление
+            </h1>
+            <div style={{ marginTop: 8, color: "#6b7280" }}>
+              Просмотр заявок риэлторов на вступление в группы и быстрая модерация.
+            </div>
+          </Col>
+
+          <Col lg={6} className="d-flex justify-content-lg-end">
+            <div className="d-flex flex-wrap gap-2">
+              <Button
+                variant="outline-secondary"
+                onClick={loadRequests}
+                disabled={loading}
+                style={{ borderRadius: 14, fontWeight: 600 }}
+              >
+                <FaSyncAlt className="me-2" />
+                Обновить
+              </Button>
+              <AdminNav />
+            </div>
+          </Col>
+        </Row>
       </div>
 
-      {requests.length > 0 ? (
-        <Table striped bordered hover responsive>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Риэлтор</th>
-              <th>Группа</th>
-              <th>Статус</th>
-              <th>Действия</th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.map((request, index) => (
-              <tr key={request.id}>
-                <td>{index + 1}</td>
-                <td>{request.realtor ? `${request.realtor.firstName} ${request.realtor.lastName}` : 'Неизвестно'}</td>
-                <td>{request.group?.name || 'Неизвестно'}</td>
-                <td>{request.status}</td>
-                <td>
-                  {request.status === 'Pending' && (
-                    <>
-                      <Button
-                        variant="outline-success"
-                        size="sm"
-                        onClick={() => handleApproveRequest(request.id)}
-                        className="me-2"
-                        style={{ borderRadius: '15px', padding: '5px 10px' }}
-                      >
-                        <FaCheck className="me-1" /> Подтвердить
-                      </Button>
-                      <Button
-                        variant="outline-danger"
-                        size="sm"
-                        onClick={() => handleRejectRequest(request.id)}
-                        style={{ borderRadius: '15px', padding: '5px 10px' }}
-                      >
-                        <FaTimes className="me-1" /> Отклонить
-                      </Button>
-                    </>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      ) : (
-        <p>Запросов на вступление пока нет.</p>
+      {loading && (
+        <div
+          className="d-flex align-items-center gap-2"
+          style={{
+            background: "#fff",
+            border: "1px solid #e5e7eb",
+            borderRadius: 16,
+            padding: 16,
+            color: "#6b7280",
+          }}
+        >
+          <Spinner size="sm" />
+          Загрузка запросов...
+        </div>
+      )}
+
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      {!loading && !error && (
+        <>
+          {requests.length === 0 ? (
+            <Alert
+              variant="light"
+              style={{
+                borderRadius: 16,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+              }}
+            >
+              Запросов на вступление пока нет.
+            </Alert>
+          ) : (
+            <Card
+              style={{
+                borderRadius: 20,
+                border: "1px solid #e5e7eb",
+                overflow: "hidden",
+                boxShadow: "0 6px 18px rgba(15, 23, 42, 0.04)",
+              }}
+            >
+              <div className="table-responsive">
+                <Table hover className="mb-0 align-middle">
+                  <thead style={{ background: "#f8fafc" }}>
+                    <tr>
+                      <th>ID</th>
+                      <th>Риэлтор</th>
+                      <th>Группа</th>
+                      <th>Статус</th>
+                      <th>Переходы</th>
+                      <th>Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requests.map((request) => {
+                      const pending = String(request.status || "").toLowerCase() === "pending";
+                      const working = actingId === request.id;
+
+                      return (
+                        <tr key={request.id}>
+                          <td style={{ fontWeight: 700 }}>{request.id}</td>
+                          <td>
+                            {request.realtor ? (
+                              <div className="d-flex flex-column gap-1">
+                                <span>
+                                  {request.realtor.firstName} {request.realtor.lastName}
+                                </span>
+                                <span style={{ fontSize: 13, color: "#6b7280" }}>
+                                  {request.realtor.email || "—"}
+                                </span>
+                              </div>
+                            ) : (
+                              "Неизвестно"
+                            )}
+                          </td>
+                          <td>{request.group?.name || "Неизвестно"}</td>
+                          <td>
+                            <Badge bg={getStatusVariant(request.status)} pill>
+                              {getStatusLabel(request.status)}
+                            </Badge>
+                          </td>
+                          <td>
+                            {request.realtor ? (
+                              <Link
+                                to={`/public/realtor/${request.realtor.id}`}
+                                style={{ textDecoration: "none", fontWeight: 600 }}
+                              >
+                                <FaEye className="me-2" />
+                                Профиль
+                              </Link>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td>
+                            {pending ? (
+                              <div className="d-flex flex-wrap gap-2">
+                                <Button
+                                  variant="success"
+                                  size="sm"
+                                  disabled={working}
+                                  onClick={() => approveRequest(request.id)}
+                                  style={{ borderRadius: 12, fontWeight: 600 }}
+                                >
+                                  <FaCheck className="me-2" />
+                                  Подтвердить
+                                </Button>
+
+                                <Button
+                                  variant="outline-danger"
+                                  size="sm"
+                                  disabled={working}
+                                  onClick={() => rejectRequest(request.id)}
+                                  style={{ borderRadius: 12, fontWeight: 600 }}
+                                >
+                                  <FaTimes className="me-2" />
+                                  Отклонить
+                                </Button>
+                              </div>
+                            ) : (
+                              <span style={{ color: "#6b7280" }}>Уже обработан</span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </Table>
+              </div>
+            </Card>
+          )}
+        </>
       )}
     </Container>
   );

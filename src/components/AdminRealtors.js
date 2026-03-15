@@ -1,55 +1,130 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { Container, Button, Table, Modal, Form, Alert } from 'react-bootstrap';
-import { AuthContext } from '../context/AuthContext';
-import { Link } from 'react-router-dom';
-import { toast } from 'react-toastify';
-import axios from 'axios';
-import { FaHome, FaTrash, FaUsers } from 'react-icons/fa';
+import React, { useContext, useEffect, useMemo, useState } from "react";
+import {
+  Container,
+  Button,
+  Table,
+  Modal,
+  Form,
+  Alert,
+  Card,
+  Row,
+  Col,
+  Spinner,
+  Badge,
+} from "react-bootstrap";
+import { AuthContext } from "../context/AuthContext";
+import { Link } from "react-router-dom";
+import { toast } from "react-toastify";
+import {
+  FaHome,
+  FaTrash,
+  FaUsers,
+  FaSyncAlt,
+  FaStar,
+  FaEye,
+  FaLayerGroup,
+} from "react-icons/fa";
+
+import {
+  adminAddRealtorToGroup,
+  adminGetGroups,
+  adminGetUsers,
+} from "../services/api";
+import axios from "axios";
+
+const API_BASE_URL =
+  process.env.REACT_APP_API_URL || "http://localhost:5000";
+
+const AdminNav = () => {
+  const navBtn = { borderRadius: 14, fontWeight: 600 };
+
+  return (
+    <div className="d-flex flex-wrap gap-2">
+      <Link to="/admin/groups" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaUsers className="me-2" />
+          Группы
+        </Button>
+      </Link>
+
+      <Link to="/admin/join-requests" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaUsers className="me-2" />
+          Запросы
+        </Button>
+      </Link>
+
+      <Link to="/admin/apartments" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          Квартиры
+        </Button>
+      </Link>
+
+      <Link to="/admin/reviews" style={{ textDecoration: "none" }}>
+        <Button variant="outline-primary" style={navBtn}>
+          <FaStar className="me-2" />
+          Отзывы
+        </Button>
+      </Link>
+
+      <Link to="/" style={{ textDecoration: "none" }}>
+        <Button variant="outline-secondary" style={navBtn}>
+          <FaHome className="me-2" />
+          На главную
+        </Button>
+      </Link>
+    </div>
+  );
+};
 
 const AdminRealtors = () => {
   const { user, logout } = useContext(AuthContext);
+
   const [realtors, setRealtors] = useState([]);
   const [groups, setGroups] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [error, setError] = useState("");
 
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedRealtor, setSelectedRealtor] = useState(null);
-  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState("");
+  const [acting, setActing] = useState(false);
 
-  const fetchRealtorsAndGroups = async () => {
-    if (!user || user.role !== 'Admin') {
-      setError('Доступно только для администраторов.');
-      setLoading(false);
-      return;
-    }
+  const canUse = useMemo(() => user && user.role === "Admin", [user]);
+
+  const loadData = async () => {
+    if (!canUse) return;
+
+    setLoading(true);
+    setError("");
 
     try {
-      // Получаем риэлторов
-      const realtorsResponse = await axios.get('http://localhost:5000/api/Admin/users', {
-        headers: { Authorization: `Bearer ${user.token}` },
-      });
-      console.log('Realtors response:', realtorsResponse.data); // Для отладки
-      const fetchedRealtors = realtorsResponse.data.realtors || [];
-      setRealtors(fetchedRealtors);
+      const [usersRes, groupsRes] = await Promise.all([
+        adminGetUsers(),
+        adminGetGroups(),
+      ]);
 
-      // Получаем группы
-      const groupsResponse = await axios.get('http://localhost:5000/api/Admin/groups', {
-        headers: { Authorization: `Bearer ${user.token}` },
-      });
-      console.log('Groups response:', groupsResponse.data); // Для отладки
-      setGroups(groupsResponse.data || []);
+      const usersData = usersRes.data || {};
+      const groupsData = groupsRes.data?.$values || groupsRes.data || [];
 
-      setError(null);
+      const fetchedRealtors = usersData.realtors || usersData.Realtors || [];
+      setRealtors(Array.isArray(fetchedRealtors) ? fetchedRealtors : []);
+      setGroups(Array.isArray(groupsData) ? groupsData : []);
     } catch (err) {
-      console.error('Error fetching data:', err);
-      if (err.response?.status === 401) {
-        toast.error('Сессия истекла. Пожалуйста, войдите снова.', { position: 'top-right' });
-        logout();
-        setError('Сессия истекла. Пожалуйста, войдите снова.');
+      console.error("AdminRealtors loadData error:", err);
+
+      if (err?.response?.status === 401) {
+        toast.error("Сессия истекла. Войдите снова.");
+        logout?.();
+        setError("Сессия истекла. Войдите снова.");
       } else {
-        setError(err.response?.data?.message || 'Не удалось загрузить данные.');
+        setError(
+          err?.response?.data?.message ||
+            err?.response?.data ||
+            err?.message ||
+            "Не удалось загрузить данные."
+        );
       }
     } finally {
       setLoading(false);
@@ -57,265 +132,314 @@ const AdminRealtors = () => {
   };
 
   useEffect(() => {
-    fetchRealtorsAndGroups();
-  }, [user]);
+    if (!canUse) return;
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canUse]);
 
-  const handleShowAssignModal = (realtor) => {
+  const openAssignModal = (realtor) => {
     setSelectedRealtor(realtor);
-    setSelectedGroupId(realtor.groupId || '');
+    setSelectedGroupId(realtor.groupId || "");
     setShowAssignModal(true);
   };
 
-  const handleCloseAssignModal = () => {
-    setShowAssignModal(false);
+  const closeAssignModal = () => {
     setSelectedRealtor(null);
-    setSelectedGroupId('');
+    setSelectedGroupId("");
+    setShowAssignModal(false);
   };
 
-  const handleAssignRealtor = async () => {
-    if (!selectedRealtor || !selectedGroupId) {
-      toast.error('Выберите группу.', { position: 'top-right' });
+  const handleAssign = async () => {
+    if (!selectedRealtor?.id || !selectedGroupId) {
+      toast.error("Выберите группу.");
       return;
     }
 
+    setActing(true);
     try {
-      await axios.post(
-        `http://localhost:5000/api/Admin/groups/${selectedGroupId}/realtors/${selectedRealtor.id}`,
-        {},
-        {
-          headers: { Authorization: `Bearer ${user.token}` },
-        }
-      );
-
-      toast.success('Риэлтор назначен в группу!', { position: 'top-right' });
-      handleCloseAssignModal();
-      fetchRealtorsAndGroups();
+      await adminAddRealtorToGroup(selectedGroupId, selectedRealtor.id);
+      toast.success("Риэлтор назначен в группу.");
+      closeAssignModal();
+      await loadData();
     } catch (err) {
-      console.error('Error assigning realtor:', err);
-      toast.error(err.response?.data?.message || 'Ошибка при назначении риэлтора.', {
-        position: 'top-right',
-      });
+      console.error("assign realtor error:", err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data ||
+          err?.message ||
+          "Ошибка при назначении риэлтора."
+      );
+    } finally {
+      setActing(false);
     }
   };
 
-  const handleShowDeleteModal = (realtor) => {
+  const openDeleteModal = (realtor) => {
     setSelectedRealtor(realtor);
     setShowDeleteModal(true);
   };
 
-  const handleCloseDeleteModal = () => {
-    setShowDeleteModal(false);
+  const closeDeleteModal = () => {
     setSelectedRealtor(null);
+    setShowDeleteModal(false);
   };
 
   const handleDeleteRealtor = async () => {
-    if (!selectedRealtor) return;
+    if (!selectedRealtor?.id) return;
 
+    setActing(true);
     try {
-      await axios.delete(`http://localhost:5000/api/Realtors/${selectedRealtor.id}`, {
-        headers: { Authorization: `Bearer ${user.token}` },
+      const token = localStorage.getItem("token");
+
+      await axios.delete(`${API_BASE_URL}/api/Realtors/${selectedRealtor.id}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
+      toast.success("Риэлтор удалён.");
       setRealtors((prev) => prev.filter((r) => r.id !== selectedRealtor.id));
-      toast.success('Риэлтор удалён!', { position: 'top-right' });
-
-      // Устанавливаем флаг в localStorage для обновления списка квартир
-      localStorage.setItem('refreshApartments', 'true');
-
-      handleCloseDeleteModal();
+      closeDeleteModal();
     } catch (err) {
-      console.error('Error deleting realtor:', err);
-      toast.error(err.response?.data?.message || 'Ошибка при удалении риэлтора.', {
-        position: 'top-right',
-      });
+      console.error("delete realtor error:", err);
+      toast.error(
+        err?.response?.data?.message ||
+          err?.response?.data ||
+          err?.message ||
+          "Ошибка при удалении риэлтора."
+      );
+    } finally {
+      setActing(false);
     }
   };
 
-  if (!user || user.role !== 'Admin') {
+  if (!canUse) {
     return (
       <Container className="my-5">
-        <Alert variant="danger">Эта страница доступна только для администраторов.</Alert>
-      </Container>
-    );
-  }
-
-  if (loading) {
-    return (
-      <Container className="my-5">
-        <p>Загрузка...</p>
-      </Container>
-    );
-  }
-
-  if (error) {
-    return (
-      <Container className="my-5">
-        <Alert variant="danger">{error}</Alert>
+        <Alert variant="danger">
+          Эта страница доступна только для администраторов.
+        </Alert>
       </Container>
     );
   }
 
   return (
     <Container className="my-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <h1 style={{ fontSize: '2rem', fontWeight: 'bold', color: '#333' }}>
-          Список риэлторов
-        </h1>
-        <div>
-          <Link to="/admin/groups">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaUsers className="me-1" /> Группы
-            </Button>
-          </Link>
-          <Link to="/admin/join-requests">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaUsers className="me-1" /> Запросы на вступление
-            </Button>
-          </Link>
-          <Link to="/admin/apartments">
-            <Button
-              variant="outline-primary"
-              className="me-2"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              Квартиры
-            </Button>
-          </Link>
-          <Link to="/">
-            <Button
-              variant="outline-secondary"
-              style={{ borderRadius: '20px', padding: '8px 16px', fontSize: '1rem' }}
-            >
-              <FaHome className="me-1" /> На главную
-            </Button>
-          </Link>
-        </div>
+      <div
+        style={{
+          background: "linear-gradient(135deg, #ffffff 0%, #f8fafc 100%)",
+          border: "1px solid #e5e7eb",
+          borderRadius: 24,
+          padding: 24,
+          marginBottom: 24,
+          boxShadow: "0 10px 30px rgba(15, 23, 42, 0.05)",
+        }}
+      >
+        <Row className="g-3 align-items-center">
+          <Col lg={6}>
+            <h1 style={{ margin: 0, fontSize: "2rem", fontWeight: 800, color: "#111827" }}>
+              Риэлторы
+            </h1>
+            <div style={{ marginTop: 8, color: "#6b7280" }}>
+              Просмотр риэлторов, переход в профиль, назначение в группу и удаление.
+            </div>
+          </Col>
+
+          <Col lg={6} className="d-flex justify-content-lg-end">
+            <div className="d-flex flex-wrap gap-2">
+              <Button
+                variant="outline-secondary"
+                onClick={loadData}
+                disabled={loading}
+                style={{ borderRadius: 14, fontWeight: 600 }}
+              >
+                <FaSyncAlt className="me-2" />
+                Обновить
+              </Button>
+              <AdminNav />
+            </div>
+          </Col>
+        </Row>
       </div>
 
-      {realtors.length > 0 ? (
-        <Table striped bordered hover responsive>
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Имя</th>
-              <th>Фамилия</th>
-              <th>Email</th>
-              <th>Группа</th>
-              <th>Действия</th>
-            </tr>
-          </thead>
-          <tbody>
-            {realtors.map((realtor, index) => (
-              <tr key={realtor.id}>
-                <td>{index + 1}</td>
-                <td>{realtor.firstName || '-'}</td>
-                <td>{realtor.lastName || '-'}</td>
-                <td>{realtor.email || '-'}</td>
-                <td>{realtor.group ? realtor.group.name : 'Нет группы'}</td>
-                <td>
-                  <Button
-                    variant="outline-primary"
-                    size="sm"
-                    onClick={() => handleShowAssignModal(realtor)}
-                    className="me-2"
-                    style={{ borderRadius: '15px', padding: '5px 10px' }}
-                  >
-                    Назначить в группу
-                  </Button>
-                  <Button
-                    variant="outline-danger"
-                    size="sm"
-                    onClick={() => handleShowDeleteModal(realtor)}
-                    style={{ borderRadius: '15px', padding: '5px 10px' }}
-                  >
-                    <FaTrash className="me-1" /> Удалить
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      ) : (
-        <p>Риэлторов пока нет. Убедитесь, что риэлторы зарегистрированы в системе.</p>
+      {loading && (
+        <div
+          className="d-flex align-items-center gap-2"
+          style={{
+            background: "#fff",
+            border: "1px solid #e5e7eb",
+            borderRadius: 16,
+            padding: 16,
+            color: "#6b7280",
+          }}
+        >
+          <Spinner size="sm" />
+          Загрузка риэлторов...
+        </div>
       )}
 
-      <Modal show={showAssignModal} onHide={handleCloseAssignModal}>
+      {error && <Alert variant="danger">{error}</Alert>}
+
+      {!loading && !error && (
+        <>
+          {realtors.length === 0 ? (
+            <Alert
+              variant="light"
+              style={{
+                borderRadius: 16,
+                border: "1px solid #e5e7eb",
+                background: "#fff",
+              }}
+            >
+              Риэлторов пока нет.
+            </Alert>
+          ) : (
+            <Card
+              style={{
+                borderRadius: 20,
+                border: "1px solid #e5e7eb",
+                overflow: "hidden",
+                boxShadow: "0 6px 18px rgba(15, 23, 42, 0.04)",
+              }}
+            >
+              <div className="table-responsive">
+                <Table hover className="mb-0 align-middle">
+                  <thead style={{ background: "#f8fafc" }}>
+                    <tr>
+                      <th>ID</th>
+                      <th>Имя</th>
+                      <th>Email</th>
+                      <th>Группа</th>
+                      <th>Переходы</th>
+                      <th>Действия</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {realtors.map((realtor) => (
+                      <tr key={realtor.id}>
+                        <td style={{ fontWeight: 700 }}>{realtor.id}</td>
+                        <td>
+                          {realtor.firstName || "—"} {realtor.lastName || ""}
+                        </td>
+                        <td>{realtor.email || "—"}</td>
+                        <td>
+                          {realtor.group ? (
+                            <Badge bg="info" pill>
+                              {realtor.group.name}
+                            </Badge>
+                          ) : (
+                            <Badge bg="secondary" pill>
+                              Нет группы
+                            </Badge>
+                          )}
+                        </td>
+                        <td>
+                          <Link
+                            to={`/public/realtor/${realtor.id}`}
+                            style={{ textDecoration: "none", fontWeight: 600 }}
+                          >
+                            <FaEye className="me-2" />
+                            Профиль
+                          </Link>
+                        </td>
+                        <td>
+                          <div className="d-flex flex-wrap gap-2">
+                            <Button
+                              variant="outline-primary"
+                              size="sm"
+                              onClick={() => openAssignModal(realtor)}
+                              style={{ borderRadius: 12, fontWeight: 600 }}
+                            >
+                              <FaLayerGroup className="me-2" />
+                              В группу
+                            </Button>
+
+                            <Button
+                              variant="outline-danger"
+                              size="sm"
+                              onClick={() => openDeleteModal(realtor)}
+                              style={{ borderRadius: 12, fontWeight: 600 }}
+                            >
+                              <FaTrash className="me-2" />
+                              Удалить
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
+            </Card>
+          )}
+        </>
+      )}
+
+      <Modal show={showAssignModal} onHide={closeAssignModal} centered>
         <Modal.Header closeButton>
           <Modal.Title>Назначить риэлтора в группу</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <Form>
-            <Form.Group className="mb-3">
-              <Form.Label>Риэлтор</Form.Label>
-              <Form.Control
-                type="text"
-                value={selectedRealtor ? `${selectedRealtor.firstName} ${selectedRealtor.lastName}` : ''}
-                disabled
-              />
-            </Form.Group>
-            <Form.Group className="mb-3">
-              <Form.Label>Группа</Form.Label>
-              <Form.Select
-                value={selectedGroupId}
-                onChange={(e) => setSelectedGroupId(e.target.value)}
-              >
-                <option value="">Выберите группу</option>
-                {groups.map((group) => (
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>
-                ))}
-              </Form.Select>
-            </Form.Group>
-          </Form>
+          <Form.Group className="mb-3">
+            <Form.Label>Риэлтор</Form.Label>
+            <Form.Control
+              type="text"
+              disabled
+              value={
+                selectedRealtor
+                  ? `${selectedRealtor.firstName || ""} ${selectedRealtor.lastName || ""}`.trim()
+                  : ""
+              }
+              style={{ borderRadius: 12 }}
+            />
+          </Form.Group>
+
+          <Form.Group>
+            <Form.Label>Группа</Form.Label>
+            <Form.Select
+              value={selectedGroupId}
+              onChange={(e) => setSelectedGroupId(e.target.value)}
+              style={{ borderRadius: 12 }}
+            >
+              <option value="">Выберите группу</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </Form.Select>
+          </Form.Group>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={handleCloseAssignModal}>
+          <Button variant="secondary" onClick={closeAssignModal}>
             Отмена
           </Button>
-          <Button variant="primary" onClick={handleAssignRealtor}>
-            Назначить
+          <Button variant="primary" onClick={handleAssign} disabled={acting}>
+            {acting ? "Сохраняем..." : "Назначить"}
           </Button>
         </Modal.Footer>
       </Modal>
 
-      <Modal show={showDeleteModal} onHide={handleCloseDeleteModal} centered size="sm">
-        <Modal.Body style={{ padding: '20px', textAlign: 'center' }}>
-          <h5 style={{ fontSize: '1.25rem', fontWeight: 'bold', marginBottom: '15px' }}>
-            Удалить риэлтора{' '}
-            <strong>
-              {selectedRealtor?.firstName} {selectedRealtor?.lastName}
-            </strong>
-            ?
-          </h5>
-          <p style={{ color: '#666', marginBottom: '20px' }}>
+      <Modal show={showDeleteModal} onHide={closeDeleteModal} centered>
+        <Modal.Header closeButton>
+          <Modal.Title>Удалить риэлтора</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          <div style={{ fontWeight: 700, marginBottom: 8 }}>
+            {selectedRealtor?.firstName} {selectedRealtor?.lastName}
+          </div>
+          <div style={{ color: "#6b7280" }}>
             Это действие нельзя отменить.
-          </p>
-          <div className="d-flex justify-content-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={handleCloseDeleteModal}
-              style={{ borderRadius: '15px', padding: '8px 15px', fontSize: '0.9rem' }}
-            >
-              Отмена
-            </Button>
-            <Button
-              variant="danger"
-              onClick={handleDeleteRealtor}
-              style={{ borderRadius: '15px', padding: '8px 15px', fontSize: '0.9rem' }}
-            >
-              Удалить
-            </Button>
           </div>
         </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={closeDeleteModal}>
+            Отмена
+          </Button>
+          <Button variant="danger" onClick={handleDeleteRealtor} disabled={acting}>
+            {acting ? "Удаляем..." : "Удалить"}
+          </Button>
+        </Modal.Footer>
       </Modal>
     </Container>
   );
