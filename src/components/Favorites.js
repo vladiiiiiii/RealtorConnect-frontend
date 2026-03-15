@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useContext, useMemo } from "react";
-import { Container, Row, Col, Card, Button } from "react-bootstrap";
+import React, { useState, useEffect, useContext } from "react";
+import { Container, Row, Col, Card, Button, Badge } from "react-bootstrap";
 import { AuthContext } from "../context/AuthContext";
 import { FaHeart, FaHome } from "react-icons/fa";
 import { toast } from "react-toastify";
@@ -11,6 +11,18 @@ import {
   removeFavorite,
   getViewedApartmentIds,
 } from "../services/api";
+
+const FALLBACK_APARTMENT_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+      <rect width="100%" height="100%" fill="#e5e7eb"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+            font-family="Arial" font-size="20" fill="#6b7280">
+        Нет фото
+      </text>
+    </svg>
+  `);
 
 const Favorites = () => {
   const { user } = useContext(AuthContext);
@@ -119,7 +131,7 @@ const Favorites = () => {
 
   return (
     <Container className="my-5">
-      <div className="d-flex justify-content-between align-items-center mb-4">
+      <div className="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
         <h1 className="favorites-title">Избранное</h1>
         <Link to="/">
           <Button className="home-button">
@@ -141,33 +153,56 @@ const Favorites = () => {
             const isViewed =
               viewedIds.has(Number(apartment.id)) && !isOwnApartment(apartment);
 
+            const isCompleted = Boolean(apartment.isCompleted);
+
             return (
               <Col key={apartment.id} xs={12} sm={6} md={4} lg={3} className="mb-4">
                 <Link to={`/apartments/${apartment.id}`} className="card-link">
-                  <Card className={`apartment-card ${isViewed ? "viewed" : ""}`}>
+                  <Card
+                    className={`apartment-card ${isViewed ? "viewed" : ""} ${
+                      isCompleted ? "completed-card" : ""
+                    }`}
+                  >
                     <div className="image-wrapper">
                       <Card.Img
                         variant="top"
                         src={
                           apartment.photoUrl
                             ? `${API_BASE_URL}${apartment.photoUrl}`
-                            : "https://via.placeholder.com/300x200?text=Нет+фото"
+                            : FALLBACK_APARTMENT_IMAGE
                         }
                         alt={apartment.address}
                         className={`apartment-image ${isViewed ? "viewed-img" : ""}`}
+                        onError={(e) => {
+                          e.currentTarget.src = FALLBACK_APARTMENT_IMAGE;
+                        }}
                       />
 
                       {isViewed && <div className="viewed-badge">Просмотрено</div>}
+                      {isCompleted && <div className="completed-badge">ЗАВЕРШЕНО</div>}
                     </div>
 
                     <Card.Body className="card-body">
                       <div className="card-details">
-                        <h5 className="card-title">{apartment.rooms}-комнатная квартира</h5>
+                        <div className="d-flex justify-content-between align-items-start gap-2 flex-wrap">
+                          <h5 className="card-title mb-0">
+                            {apartment.rooms}-комнатная квартира
+                          </h5>
+                        </div>
+
                         <p className="card-address">{apartment.address}</p>
+
                         <p className="card-price">
-                          {Number(apartment.price).toLocaleString()} ₽
+                          {Number(apartment.price || 0).toLocaleString()} ₽
                         </p>
+
                         <p className="card-area">Площадь: {apartment.area} м²</p>
+
+                        {isCompleted && apartment.completedAtUtc && (
+                          <p className="card-completed">
+                            Завершено: {new Date(apartment.completedAtUtc).toLocaleDateString()}
+                          </p>
+                        )}
                       </div>
 
                       <Button
@@ -252,6 +287,7 @@ const Favorites = () => {
           transition: transform 0.3s ease, box-shadow 0.3s ease;
           height: 100%;
           overflow: hidden;
+          position: relative;
         }
 
         .apartment-card:hover {
@@ -270,7 +306,12 @@ const Favorites = () => {
         }
 
         .apartment-card.viewed {
-          opacity: 0.78;
+          opacity: 0.85;
+        }
+
+        .completed-card {
+          filter: grayscale(100%);
+          opacity: 0.9;
         }
 
         .viewed-img {
@@ -289,6 +330,21 @@ const Favorites = () => {
           border-radius: 999px;
           backdrop-filter: blur(2px);
           pointer-events: none;
+          z-index: 5;
+        }
+
+        .completed-badge {
+          position: absolute;
+          right: 10px;
+          top: 10px;
+          background: rgba(90, 90, 90, 0.96);
+          color: #fff;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 6px 10px;
+          border-radius: 999px;
+          z-index: 6;
+          pointer-events: none;
         }
 
         .card-body {
@@ -298,33 +354,39 @@ const Favorites = () => {
         .card-details {
           display: flex;
           flex-direction: column;
-          gap: 0.25rem;
+          gap: 0.35rem;
           margin-bottom: 1rem;
         }
 
         .card-title {
-          font-size: 1.1rem;
+          font-size: 1.05rem;
           font-weight: 600;
           color: #2d3748;
-          margin-bottom: 0.25rem;
         }
 
         .card-address {
           font-size: 0.9rem;
           color: #718096;
-          margin-bottom: 0.25rem;
+          margin-bottom: 0.15rem;
         }
 
         .card-price {
           font-size: 1rem;
           font-weight: 600;
           color: #1a73e8;
-          margin-bottom: 0.25rem;
+          margin-bottom: 0.15rem;
         }
 
         .card-area {
           font-size: 0.9rem;
           color: #4a5568;
+          margin-bottom: 0.15rem;
+        }
+
+        .card-completed {
+          font-size: 0.85rem;
+          color: #6b7280;
+          margin-bottom: 0;
         }
 
         .favorite-button {
@@ -339,6 +401,7 @@ const Favorites = () => {
           align-items: center;
           justify-content: center;
           transition: all 0.3s ease;
+          width: 100%;
         }
 
         .favorite-button:hover {
@@ -364,7 +427,8 @@ const Favorites = () => {
           .card-title,
           .card-address,
           .card-price,
-          .card-area {
+          .card-area,
+          .card-completed {
             font-size: 0.85rem;
           }
 

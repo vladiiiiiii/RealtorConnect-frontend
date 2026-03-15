@@ -38,8 +38,7 @@ export const registerUser = (userData, role) => {
 // --------------------
 export const getMyProfile = () => API.get("/Profile/me");
 
-export const updateMyProfile = (payload) =>
-  API.put("/Profile/me", payload);
+export const updateMyProfile = (payload) => API.put("/Profile/me", payload);
 
 export const uploadMyProfilePhoto = (formData) =>
   API.post("/Profile/me/upload-photo", formData, {
@@ -63,41 +62,32 @@ export const getPublicClientProfile = (id) =>
 // --------------------
 export const getApartments = () => API.get("/Apartments");
 
-export const getApartmentById = (id) =>
-  API.get(`/Apartments/${id}`);
+export const getApartmentById = (id) => API.get(`/Apartments/${id}`);
 
-export const getMyApartments = () =>
-  API.get("/Apartments/my-apartments");
-
-export const getStatuses = () =>
-  API.get("/Apartments/statuses");
-
-export const getRegions = () =>
-  API.get("/Apartments/regions");
-
-export const getFilteredApartments = (filters = {}) => {
+export const getMyApartments = (completed = null) => {
   const params = {};
-
-  if (filters.minPrice) params.minPrice = filters.minPrice;
-  if (filters.maxPrice) params.maxPrice = filters.maxPrice;
-  if (filters.address) params.address = filters.address;
-  if (filters.area) params.area = filters.area;
-  if (filters.rooms) params.rooms = filters.rooms;
-  if (filters.floor) params.floor = filters.floor;
-  if (filters.housingType) params.housingType = filters.housingType;
-  if (filters.regionId) params.regionId = filters.regionId;
-
-  return API.get("/Apartments/filter", { params });
+  if (completed !== null && completed !== undefined) {
+    params.completed = completed;
+  }
+  return API.get("/Apartments/my-apartments", { params });
 };
 
-export const addApartment = (apartment) =>
-  API.post("/Apartments", apartment);
+export const getStatuses = () => API.get("/Apartments/statuses");
+
+export const getRegions = () => API.get("/Apartments/regions");
+
+export const addApartment = (apartment) => API.post("/Apartments", apartment);
 
 export const updateApartment = (id, apartment) =>
   API.put(`/Apartments/${id}`, apartment);
 
-export const deleteApartment = (id) =>
-  API.delete(`/Apartments/${id}`);
+export const deleteApartment = (id) => API.delete(`/Apartments/${id}`);
+
+export const completeApartment = (id) =>
+  API.patch(`/Apartments/${id}/complete`, {});
+
+export const reopenApartment = (id) =>
+  API.patch(`/Apartments/${id}/reopen`, {});
 
 export const uploadApartmentPhoto = (id, formData) =>
   API.post(`/Apartments/${id}/upload-photo`, formData, {
@@ -152,8 +142,7 @@ export const getClientProfileForRealtor = (clientId) =>
 export const addApartmentView = (apartmentId) =>
   API.post(`/apartment-views/${apartmentId}`);
 
-export const getViewedApartmentIds = () =>
-  API.get("/apartment-views");
+export const getViewedApartmentIds = () => API.get("/apartment-views");
 
 // --------------------
 // REVIEWS (PUBLIC + CREATE)
@@ -164,8 +153,7 @@ export const getApprovedReviews = (targetType, targetId) =>
 export const getReviewsSummary = (targetType, targetId) =>
   API.get(`/reviews/${targetType}/${targetId}/summary`);
 
-export const createReview = (payload) =>
-  API.post("/reviews", payload);
+export const createReview = (payload) => API.post("/reviews", payload);
 
 // --------------------
 // REVIEWS (UPDATE / DELETE)
@@ -182,8 +170,7 @@ export const deleteReview = (reviewId) =>
 export const adminCreateGroup = (payload) =>
   API.post("/Admin/groups", payload);
 
-export const adminGetGroups = () =>
-  API.get("/Admin/groups");
+export const adminGetGroups = () => API.get("/Admin/groups");
 
 export const adminDeleteGroup = (groupId) =>
   API.delete(`/Admin/groups/${groupId}`);
@@ -197,8 +184,7 @@ export const adminRemoveRealtorFromGroup = (groupId, realtorId) =>
 export const adminGetRealtorsInGroup = (groupId) =>
   API.get(`/Admin/groups/${groupId}/realtors`);
 
-export const adminGetJoinRequests = () =>
-  API.get("/Admin/join-requests");
+export const adminGetJoinRequests = () => API.get("/Admin/join-requests");
 
 export const adminApproveJoinRequest = (requestId) =>
   API.post(`/Admin/join-requests/${requestId}/approve`, {});
@@ -206,11 +192,9 @@ export const adminApproveJoinRequest = (requestId) =>
 export const adminRejectJoinRequest = (requestId) =>
   API.post(`/Admin/join-requests/${requestId}/reject`, {});
 
-export const adminGetUsers = () =>
-  API.get("/Admin/users");
+export const adminGetUsers = () => API.get("/Admin/users");
 
-export const adminGetAllApartments = () =>
-  API.get("/Admin/apartments");
+export const adminGetAllApartments = () => API.get("/Admin/apartments");
 
 // --------------------
 // ADMIN REVIEWS MODERATION

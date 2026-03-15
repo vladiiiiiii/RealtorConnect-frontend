@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext, useMemo } from "react";
-import { Image, Container, Row, Col, Button, Alert, Spinner } from "react-bootstrap";
+import { Image, Container, Row, Col, Button, Alert, Spinner, Badge } from "react-bootstrap";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext.js";
@@ -306,17 +306,27 @@ const ApartmentDetails = () => {
     return ownerPhoto ? `${API_BASE_URL}${ownerPhoto}` : FALLBACK_IMAGE;
   }, [apartment]);
 
-const lat = apartment?.latitude !== null && apartment?.latitude !== undefined 
-    ? Number(apartment.latitude) 
-    : null;
-const lon = apartment?.longitude !== null && apartment?.longitude !== undefined 
-    ? Number(apartment.longitude) 
-    : null;
+  const lat =
+    apartment?.latitude !== null && apartment?.latitude !== undefined
+      ? Number(apartment.latitude)
+      : null;
 
-const hasCoordinates = lat !== null && lon !== null && 
-                      !isNaN(lat) && !isNaN(lon) &&
-                      Number.isFinite(lat) && Number.isFinite(lon) && 
-                      lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+  const lon =
+    apartment?.longitude !== null && apartment?.longitude !== undefined
+      ? Number(apartment.longitude)
+      : null;
+
+  const hasCoordinates =
+    lat !== null &&
+    lon !== null &&
+    !isNaN(lat) &&
+    !isNaN(lon) &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lon >= -180 &&
+    lon <= 180;
 
   const mapPosition = hasCoordinates ? [lat, lon] : null;
 
@@ -340,6 +350,8 @@ const hasCoordinates = lat !== null && lon !== null &&
   const osmUrl = `https://www.openstreetmap.org/search?query=${encodeURIComponent(
     osmSearchText
   )}`;
+
+  const isCompleted = Boolean(apartment?.isCompleted);
 
   if (loading) {
     return (
@@ -369,20 +381,33 @@ const hasCoordinates = lat !== null && lon !== null &&
         <FaArrowLeft className="me-2" /> Назад
       </Button>
 
+        <div className="title-row">
+          <h1 className="apartment-title">
+            {apartment.rooms}-комнатная квартира
+          </h1>
+
+          {isCompleted && (
+            <span className="completed-inline-badge">Завершено</span>
+          )}
+        </div>
+
       <Row className="mb-4">
         <Col md={6}>
-          <img
-            src={
-              apartment.photoUrl
-                ? `${API_BASE_URL}${apartment.photoUrl}`
-                : FALLBACK_IMAGE
-            }
-            alt={apartment.address}
-            className="apartment-image"
-            onError={(e) => {
-              e.currentTarget.src = FALLBACK_IMAGE;
-            }}
-          />
+          <div className={`image-wrapper ${isCompleted ? "completed-image-wrapper" : ""}`}>
+            <img
+              src={
+                apartment.photoUrl
+                  ? `${API_BASE_URL}${apartment.photoUrl}`
+                  : FALLBACK_IMAGE
+              }
+              alt={apartment.address}
+              className={`apartment-image ${isCompleted ? "completed-image" : ""}`}
+              onError={(e) => {
+                e.currentTarget.src = FALLBACK_IMAGE;
+              }}
+            />
+            {isCompleted && <div className="completed-badge-image">ЗАВЕРШЕНО</div>}
+          </div>
         </Col>
 
         <Col md={6} className="d-flex flex-column justify-content-between">
@@ -390,9 +415,11 @@ const hasCoordinates = lat !== null && lon !== null &&
             <h1 className="apartment-title">
               {apartment.rooms}-комнатная квартира
             </h1>
+
             <h2 className="apartment-price">
               {Number(apartment.price || 0).toLocaleString()} ₽
             </h2>
+
             <p className="apartment-address">{apartment.address}</p>
 
             <div className="apartment-specs">
@@ -400,26 +427,53 @@ const hasCoordinates = lat !== null && lon !== null &&
                 <span className="spec-label">Регион:</span>
                 <span>{apartment.region?.name || "Не указан"}</span>
               </div>
+
               <div className="spec-item">
                 <span className="spec-label">Площадь:</span>
                 <span>{apartment.area} м²</span>
               </div>
+
               <div className="spec-item">
                 <span className="spec-label">Этаж:</span>
                 <span>{apartment.floor}</span>
               </div>
+
               <div className="spec-item">
                 <span className="spec-label">Комнаты:</span>
                 <span>{apartment.rooms}</span>
               </div>
+
               <div className="spec-item">
                 <span className="spec-label">Тип жилья:</span>
                 <span>{String(apartment.housingType || "").replaceAll("_", " ")}</span>
               </div>
+
               <div className="spec-item">
-                <span className="spec-label">Статус:</span>
-                <span>{apartment.status?.name || "—"}</span>
+                <span className="spec-label">Статус видимости:</span>
+                <span>
+                  <Badge bg={apartment.statusId === 1 ? "success" : "secondary"}>
+                    {apartment.status?.name || "—"}
+                  </Badge>
+                </span>
               </div>
+
+              <div className={`spec-item ${isCompleted ? "completed-spec-item" : ""}`}>
+                <span className="spec-label">Объявление:</span>
+                <span className={isCompleted ? "completed-text" : ""}>
+                  {isCompleted ? "Завершено" : "Активно"}
+                </span>
+              </div>
+
+              {isCompleted && (
+                <div className="spec-item completed-spec-item">
+                  <span className="spec-label">Дата завершения:</span>
+                  <span className="completed-text">
+                    {apartment.completedAtUtc
+                      ? new Date(apartment.completedAtUtc).toLocaleDateString()
+                      : "Не указана"}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -450,7 +504,7 @@ const hasCoordinates = lat !== null && lon !== null &&
         </Col>
       </Row>
 
-      <div className="apartment-description">
+      <div className={`apartment-description ${isCompleted ? "completed-section" : ""}`}>
         <h3 className="section-title">Описание</h3>
         <p>
           {apartment.description ||
@@ -458,7 +512,7 @@ const hasCoordinates = lat !== null && lon !== null &&
         </p>
       </div>
 
-      <div className="map-section">
+      <div className={`map-section ${isCompleted ? "completed-section" : ""}`}>
         <div className="map-header">
           <h3 className="section-title mb-0">Расположение на карте</h3>
           <a
@@ -530,7 +584,7 @@ const hasCoordinates = lat !== null && lon !== null &&
         )}
       </div>
 
-      <div className="realtor-info">
+      <div className={`realtor-info ${isCompleted ? "completed-section" : ""}`}>
         <h3 className="section-title">Контактное лицо</h3>
 
         {ownerLink ? (
@@ -565,6 +619,75 @@ const hasCoordinates = lat !== null && lon !== null &&
       </div>
 
       <style jsx>{`
+        .title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.completed-inline-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: #6b7280;
+  color: white;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+        .image-wrapper {
+          position: relative;
+          border-radius: 12px;
+          overflow: hidden;
+        }
+
+        .completed-image-wrapper::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: rgba(120, 120, 120, 0.14);
+          pointer-events: none;
+        }
+
+        .completed-badge-image {
+          position: absolute;
+          top: 14px;
+          left: 14px;
+          z-index: 5;
+          background: rgba(90, 90, 90, 0.96);
+          color: white;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 7px 12px;
+          border-radius: 999px;
+          letter-spacing: 0.5px;
+          pointer-events: none;
+        }
+
+        .completed-image {
+          filter: grayscale(100%);
+          opacity: 0.94;
+        }
+
+        .completed-section {
+          background-color: #f9fafb !important;
+          border: 1px solid #e5e7eb;
+        }
+
+        .completed-spec-item {
+          background-color: #f3f4f6;
+        }
+
+        .completed-text {
+          color: #4b5563;
+          font-weight: 700;
+        }
+
         .map-section {
           background-color: #ffffff;
           padding: 1.5rem;
@@ -858,6 +981,11 @@ const hasCoordinates = lat !== null && lon !== null &&
           .contact-name,
           .contact-phone {
             max-width: 100%;
+          }
+
+          .completed-top-banner {
+            font-size: 0.9rem;
+            padding: 12px 14px;
           }
         }
       `}</style>

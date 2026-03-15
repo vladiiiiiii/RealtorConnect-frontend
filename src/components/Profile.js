@@ -30,6 +30,8 @@ import {
   addApartment,
   uploadApartmentPhoto,
   updateApartment,
+  completeApartment,
+  reopenApartment,
   getApprovedReviews,
   getReviewsSummary,
 } from "../services/api";
@@ -38,28 +40,21 @@ const normalizeList = (x) => {
   if (!x) return [];
   if (Array.isArray(x)) return x;
   if (x.$values && Array.isArray(x.$values)) return x.$values;
+  if (x.data && Array.isArray(x.data)) return x.data;
+  if (x.data && x.data.$values && Array.isArray(x.data.$values)) return x.data.$values;
   return [];
 };
 
 const normalizeAddressInput = (value) => {
   if (!value) return "";
-
-  return value
-    .replace(/\s+/g, " ")
-    .replace(/\s*,\s*/g, ", ")
-    .trim();
+  return value.replace(/\s+/g, " ").replace(/\s*,\s*/g, ", ").trim();
 };
 
 const validateAddress = (address) => {
   const normalized = normalizeAddressInput(address);
 
-  if (!normalized) {
-    return "Введите адрес";
-  }
-
-  if (normalized.length < 8) {
-    return "Адрес слишком короткий";
-  }
+  if (!normalized) return "Введите адрес";
+  if (normalized.length < 8) return "Адрес слишком короткий";
 
   const parts = normalized
     .split(",")
@@ -71,7 +66,6 @@ const validateAddress = (address) => {
   }
 
   const hasHouseNumber = /\d+[а-яА-Яa-zA-Z0-9/-]*$/.test(parts[parts.length - 1]);
-
   if (!hasHouseNumber) {
     return "В адресе должен быть указан номер дома";
   }
@@ -125,6 +119,18 @@ const FALLBACK_PROFILE_IMAGE =
     </svg>
   `);
 
+const FALLBACK_APARTMENT_IMAGE =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(`
+    <svg xmlns="http://www.w3.org/2000/svg" width="300" height="200">
+      <rect width="100%" height="100%" fill="#e5e7eb"/>
+      <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle"
+            font-family="Arial" font-size="20" fill="#6b7280">
+        Нет фото
+      </text>
+    </svg>
+  `);
+
 const emptyAptForm = {
   address: "",
   rooms: "",
@@ -165,7 +171,13 @@ const Profile = () => {
   const { user, setUser } = useContext(AuthContext);
 
   const [profileData, setProfileData] = useState(null);
-  const [myApartments, setMyApartments] = useState([]);
+
+  const [myActiveApartments, setMyActiveApartments] = useState([]);
+  const [myCompletedApartments, setMyCompletedApartments] = useState([]);
+  const [apartmentsTab, setApartmentsTab] = useState("active");
+  const [apartmentsLoading, setApartmentsLoading] = useState(false);
+  const [apartmentsActionLoadingId, setApartmentsActionLoadingId] = useState(null);
+
   const [statuses, setStatuses] = useState([]);
   const [regions, setRegions] = useState([]);
 
@@ -223,6 +235,7 @@ const Profile = () => {
 
   const [statusError, setStatusError] = useState("");
   const [regionsError, setRegionsError] = useState("");
+  const [apartmentsError, setApartmentsError] = useState("");
 
   const housingTypes = useMemo(
     () => ["Новостройка", "Вторичное", "Нежилое_помещение"],
@@ -261,6 +274,14 @@ const Profile = () => {
     passwordFormData.newPassword &&
     passwordFormData.confirmNewPassword &&
     passwordFormData.newPassword !== passwordFormData.confirmNewPassword;
+
+  const currentApartmentsList =
+    apartmentsTab === "completed" ? myCompletedApartments : myActiveApartments;
+
+  const activeApartmentsOnly = useMemo(
+    () => myActiveApartments.filter((apt) => !apt.isCompleted),
+    [myActiveApartments]
+  );
 
   const fetchProfileData = useCallback(async () => {
     if (!user) {
@@ -316,14 +337,25 @@ const Profile = () => {
 
   const fetchMyApts = useCallback(async () => {
     try {
-      const res = await getMyApartments();
-      const data = normalizeList(res.data);
-      setMyApartments(Array.isArray(data) ? data : []);
+      setApartmentsLoading(true);
+      setApartmentsError("");
+
+      const [activeRes, completedRes] = await Promise.all([
+        getMyApartments(false),
+        getMyApartments(true),
+      ]);
+
+      setMyActiveApartments(normalizeList(activeRes.data));
+      setMyCompletedApartments(normalizeList(completedRes.data));
       setSelectError("");
     } catch (err) {
       console.error("Error fetching my apartments:", err);
+      setApartmentsError("Не удалось загрузить ваши квартиры.");
       setSelectError("Не удалось загрузить ваши квартиры.");
-      setMyApartments([]);
+      setMyActiveApartments([]);
+      setMyCompletedApartments([]);
+    } finally {
+      setApartmentsLoading(false);
     }
   }, []);
 
@@ -663,6 +695,7 @@ const Profile = () => {
       }
 
       await fetchMyApts();
+      setApartmentsTab("active");
       closeAddModal();
       toast.success("Квартира добавлена ✅", { position: "top-right" });
     } catch (err) {
@@ -691,7 +724,7 @@ const Profile = () => {
       return;
     }
 
-    const apt = myApartments.find((x) => x.id === parseInt(selectedApartmentId, 10));
+    const apt = activeApartmentsOnly.find((x) => x.id === parseInt(selectedApartmentId, 10));
     if (!apt) {
       setSelectError("Выбранная квартира не найдена");
       return;
@@ -758,7 +791,7 @@ const Profile = () => {
     }
 
     try {
-      const aptOriginal = myApartments.find((x) => x.id === parseInt(selectedApartmentId, 10));
+      const aptOriginal = activeApartmentsOnly.find((x) => x.id === parseInt(selectedApartmentId, 10));
       if (!aptOriginal) throw new Error("Apartment not found");
 
       const payload = {
@@ -794,6 +827,40 @@ const Profile = () => {
         err.response?.data?.message || err.message || "Ошибка при редактировании квартиры"
       );
       toast.error("Не удалось обновить квартиру", { position: "top-right" });
+    }
+  };
+
+  const handleCompleteApartment = async (id) => {
+    try {
+      setApartmentsActionLoadingId(id);
+      setApartmentsError("");
+      await completeApartment(id);
+      await fetchMyApts();
+      setApartmentsTab("active");
+      toast.success("Объявление завершено ✅", { position: "top-right" });
+    } catch (err) {
+      console.error("Error completing apartment:", err);
+      setApartmentsError(err.response?.data?.message || "Не удалось завершить объявление");
+      toast.error("Не удалось завершить объявление", { position: "top-right" });
+    } finally {
+      setApartmentsActionLoadingId(null);
+    }
+  };
+
+  const handleReopenApartment = async (id) => {
+    try {
+      setApartmentsActionLoadingId(id);
+      setApartmentsError("");
+      await reopenApartment(id);
+      await fetchMyApts();
+      setApartmentsTab("completed");
+      toast.success("Объявление возвращено в активные ✅", { position: "top-right" });
+    } catch (err) {
+      console.error("Error reopening apartment:", err);
+      setApartmentsError(err.response?.data?.message || "Не удалось вернуть объявление");
+      toast.error("Не удалось вернуть объявление", { position: "top-right" });
+    } finally {
+      setApartmentsActionLoadingId(null);
     }
   };
 
@@ -902,6 +969,176 @@ const Profile = () => {
             </Card>
           </Col>
         </Row>
+
+        {canManageApartments && (
+          <div style={{ marginTop: 18 }}>
+            <Card style={{ borderRadius: 14, border: "1px solid #e5e7eb" }}>
+              <Card.Body style={{ padding: 18 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                    marginBottom: 16,
+                  }}
+                >
+                  <div style={{ fontWeight: 900, fontSize: 18, color: "#111827" }}>
+                    Мои объявления
+                  </div>
+
+                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                    <button
+                      type="button"
+                      className={apartmentsTab === "active" ? "switch-btn active" : "switch-btn"}
+                      onClick={() => setApartmentsTab("active")}
+                    >
+                      Активные
+                    </button>
+
+                    <button
+                      type="button"
+                      className={apartmentsTab === "completed" ? "switch-btn active" : "switch-btn"}
+                      onClick={() => setApartmentsTab("completed")}
+                    >
+                      Завершённые
+                    </button>
+                  </div>
+                </div>
+
+                {apartmentsError && <Alert variant="warning">{apartmentsError}</Alert>}
+
+                {apartmentsLoading ? (
+                  <p className="text-muted mb-0">Загрузка объявлений...</p>
+                ) : currentApartmentsList.length > 0 ? (
+                  <Row>
+                    {currentApartmentsList.map((apt) => (
+                      <Col key={apt.id} xs={12} md={6} xl={4} className="mb-4">
+                        <Link to={`/apartments/${apt.id}`} className="card-link">
+                          <Card
+                            className={`apartments-card ${apt.isCompleted ? "completed-card" : ""}`}
+                            style={{ height: "100%" }}
+                          >
+                            {apt.isCompleted && (
+                              <div className="completed-badge">ЗАВЕРШЕНО</div>
+                            )}
+
+                            <Card.Img
+                              variant="top"
+                              src={
+                                apt.photoUrl
+                                  ? `${API_BASE_URL}${apt.photoUrl}`
+                                  : FALLBACK_APARTMENT_IMAGE
+                              }
+                              alt={apt.address}
+                              style={{ height: 220, objectFit: "cover" }}
+                              onError={(e) => {
+                                e.currentTarget.src = FALLBACK_APARTMENT_IMAGE;
+                              }}
+                            />
+
+                            <Card.Body className="d-flex flex-column">
+                              <Card.Title style={{ fontWeight: 800, fontSize: 18 }}>
+                                {apt.rooms}-комнатная квартира
+                              </Card.Title>
+
+                              <Card.Text style={{ color: "#374151" }}>
+                                Регион: {apt.region?.name || "Не указан"}
+                                <br />
+                                Площадь: {apt.area} м²
+                                <br />
+                                Этаж: {apt.floor}
+                                <br />
+                                Тип жилья: {String(apt.housingType).replaceAll("_", " ")}
+                                <br />
+                                Цена: {Number(apt.price || 0).toLocaleString()} ₽
+                                <br />
+                                Адрес: {apt.address}
+                                <br />
+                                Статус видимости: {apt.status?.name || "Неизвестно"}
+                                {apt.completedAtUtc && (
+                                  <>
+                                    <br />
+                                    Завершено: {new Date(apt.completedAtUtc).toLocaleDateString()}
+                                  </>
+                                )}
+                              </Card.Text>
+
+                              <div className="d-flex gap-2 flex-wrap mt-auto">
+                                {!apt.isCompleted && (
+                                  <>
+                                    <Button
+                                      variant="primary"
+                                      size="sm"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        setSelectedApartmentId(String(apt.id));
+                                        setEditFormData({
+                                          address: apt.address || "",
+                                          rooms: String(apt.rooms ?? ""),
+                                          area: String(apt.area ?? ""),
+                                          price: String(apt.price ?? ""),
+                                          description: apt.description || "",
+                                          statusId: String(apt.statusId ?? 1),
+                                          floor: String(apt.floor ?? 0),
+                                          housingType: apt.housingType || "Новостройка",
+                                          regionId: apt.regionId ? String(apt.regionId) : "",
+                                        });
+                                        setEditPhoto(null);
+                                        setEditError("");
+                                        setEditFieldErrors({});
+                                        setShowEditModal(true);
+                                      }}
+                                    >
+                                      Редактировать
+                                    </Button>
+
+                                    <Button
+                                      variant="secondary"
+                                      size="sm"
+                                      disabled={apartmentsActionLoadingId === apt.id}
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        handleCompleteApartment(apt.id);
+                                      }}
+                                    >
+                                      Завершить
+                                    </Button>
+                                  </>
+                                )}
+
+                                {apt.isCompleted && (
+                                  <Button
+                                    variant="outline-secondary"
+                                    size="sm"
+                                    disabled={apartmentsActionLoadingId === apt.id}
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      handleReopenApartment(apt.id);
+                                    }}
+                                  >
+                                    Вернуть в активные
+                                  </Button>
+                                )}
+                              </div>
+                            </Card.Body>
+                          </Card>
+                        </Link>
+                      </Col>
+                    ))}
+                  </Row>
+                ) : (
+                  <p className="text-muted mb-0">
+                    {apartmentsTab === "completed"
+                      ? "У вас пока нет завершённых объявлений."
+                      : "У вас пока нет активных объявлений."}
+                  </p>
+                )}
+              </Card.Body>
+            </Card>
+          </div>
+        )}
 
         <div style={{ marginTop: 18 }}>
           <Card style={{ borderRadius: 14, border: "1px solid #e5e7eb" }}>
@@ -1550,7 +1787,7 @@ const Profile = () => {
                 required
               >
                 <option value="">Выберите квартиру</option>
-                {myApartments.map((apt) => (
+                {activeApartmentsOnly.map((apt) => (
                   <option key={apt.id} value={apt.id}>
                     {apt.address} (ID: {apt.id})
                   </option>
@@ -1790,6 +2027,135 @@ const Profile = () => {
           </Form>
         </Modal.Body>
       </Modal>
+
+      <style>{`
+        .switch-btn {
+          border: none;
+          border-radius: 999px;
+          padding: 10px 18px;
+          background: #e5e7eb;
+          color: #1f2937;
+          font-weight: 700;
+          transition: all 0.2s ease;
+        }
+
+        .switch-btn.active {
+          background: #414147;
+          color: #fff;
+        }
+
+        .card-link {
+          text-decoration: none;
+          color: inherit;
+        }
+
+        .apartments-card {
+          position: relative;
+          border: none;
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+          transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .apartments-card:hover {
+          transform: translateY(-4px);
+          box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12);
+        }
+
+        .completed-card {
+          filter: grayscale(100%);
+          opacity: 0.92;
+        }
+
+        .completed-card::after {
+          content: "";
+          position: absolute;
+          inset: 0;
+          background: rgba(120, 120, 120, 0.12);
+          pointer-events: none;
+        }
+
+        .completed-badge {
+          position: absolute;
+          top: 12px;
+          left: 12px;
+          z-index: 5;
+          background: rgba(90, 90, 90, 0.96);
+          color: white;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 6px 12px;
+          border-radius: 14px;
+          letter-spacing: 0.5px;
+        }
+
+        .compact-modal .modal-dialog {
+          max-width: 760px;
+        }
+
+        .small-modal .modal-dialog,
+        .password-modal .modal-dialog {
+          max-width: 560px;
+        }
+
+        .compact-modal .modal-content,
+        .small-modal .modal-content,
+        .password-modal .modal-content {
+          border: none;
+          border-radius: 18px;
+          overflow: hidden;
+          box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
+        }
+
+        .compact-modal .modal-header,
+        .small-modal .modal-header,
+        .password-modal .modal-header {
+          border-bottom: 1px solid #eef2f7;
+          padding: 18px 22px 14px;
+          background: #ffffff;
+        }
+
+        .compact-modal .modal-body,
+        .small-modal .modal-body,
+        .password-modal .modal-body {
+          padding: 20px 22px 22px;
+          background: #ffffff;
+          max-height: 75vh;
+          overflow-y: auto;
+        }
+
+        .modal-actions {
+          display: flex;
+          gap: 10px;
+          flex-wrap: wrap;
+          margin-top: 8px;
+        }
+
+        .modal-actions .btn {
+          min-width: 130px;
+          border-radius: 10px;
+          font-weight: 600;
+          padding: 10px 16px;
+        }
+
+        @media (max-width: 768px) {
+          .compact-modal .modal-dialog,
+          .small-modal .modal-dialog,
+          .password-modal .modal-dialog {
+            max-width: calc(100% - 20px);
+            margin: 10px auto;
+          }
+
+          .modal-actions {
+            flex-direction: column;
+          }
+
+          .modal-actions .btn {
+            width: 100%;
+          }
+        }
+      `}</style>
     </div>
   );
 };
