@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useContext, useMemo } from "react";
-import { Image, Container, Row, Col, Button, Alert, Spinner, Badge } from "react-bootstrap";
+import {
+  Image,
+  Container,
+  Row,
+  Col,
+  Button,
+  Alert,
+  Spinner,
+  Form,
+} from "react-bootstrap";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { useChat } from "../context/ChatContext.js";
@@ -8,9 +17,10 @@ import {
   FaRegHeart,
   FaArrowLeft,
   FaMapMarkerAlt,
+  FaChartLine,
+  FaLock,
 } from "react-icons/fa";
 import { toast } from "react-toastify";
-import axios from "axios";
 
 import {
   MapContainer,
@@ -26,7 +36,15 @@ import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-import { addApartmentView, API_BASE_URL } from "../services/api";
+import {
+  API_BASE_URL,
+  addApartmentView,
+  getApartmentById,
+  getApartmentMarketPrice,
+  isApartmentFavorite,
+  addFavorite,
+  removeFavorite,
+} from "../services/api";
 
 const FALLBACK_IMAGE =
   "data:image/svg+xml;utf8," +
@@ -54,10 +72,20 @@ const ApartmentDetails = () => {
   const navigate = useNavigate();
 
   const [apartment, setApartment] = useState(null);
+  const [marketPrice, setMarketPrice] = useState(null);
+
   const [loading, setLoading] = useState(true);
+  const [marketLoading, setMarketLoading] = useState(true);
+
   const [mapTilesError, setMapTilesError] = useState(false);
   const [error, setError] = useState(null);
-  const [isFavorite, setIsFavorite] = useState(false);
+  const [marketError, setMarketError] = useState(null);
+  const [isFavoriteState, setIsFavoriteState] = useState(false);
+
+  const [downPayment, setDownPayment] = useState(0);
+  const [downPaymentInput, setDownPaymentInput] = useState("");
+  const [loanYears, setLoanYears] = useState(20);
+  const [interestRate, setInterestRate] = useState(12);
 
   const isOwnApartment = () => {
     if (!user || !apartment) return false;
@@ -75,12 +103,12 @@ const ApartmentDetails = () => {
   };
 
   useEffect(() => {
-    const fetchApartment = async () => {
+    const loadApartment = async () => {
       try {
         setLoading(true);
         setError(null);
 
-        const response = await axios.get(`${API_BASE_URL}/api/apartments/${id}`);
+        const response = await getApartmentById(id);
 
         if (response.data) {
           setApartment(response.data);
@@ -95,8 +123,36 @@ const ApartmentDetails = () => {
       }
     };
 
-    fetchApartment();
+    loadApartment();
   }, [id]);
+
+  useEffect(() => {
+    const loadMarketPrice = async () => {
+      try {
+        setMarketLoading(true);
+        setMarketError(null);
+
+        const response = await getApartmentMarketPrice(id);
+        setMarketPrice(response.data || null);
+      } catch (err) {
+        console.error("Error fetching market price:", err);
+        setMarketError("Не удалось загрузить рыночную оценку.");
+        setMarketPrice(null);
+      } finally {
+        setMarketLoading(false);
+      }
+    };
+
+    loadMarketPrice();
+  }, [id]);
+
+  useEffect(() => {
+    if (!apartment?.price) return;
+
+    const defaultDownPayment = Math.round(Number(apartment.price) * 0.2);
+    setDownPayment(defaultDownPayment);
+    setDownPaymentInput(String(defaultDownPayment));
+  }, [apartment?.price]);
 
   useEffect(() => {
     if (user && user.role === "Client" && apartment && !isOwnApartment()) {
@@ -110,27 +166,21 @@ const ApartmentDetails = () => {
   }, [id, user, apartment]);
 
   useEffect(() => {
-    const checkFavorite = async () => {
-      if (user && user.role === "Client") {
-        try {
-          const response = await axios.get(
-            `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}/is-favorite`,
-            {
-              headers: {
-                Authorization: `Bearer ${user.token}`,
-              },
-            }
-          );
-          setIsFavorite(response.data);
-        } catch (err) {
-          console.error("Error checking favorite status:", err);
-        }
+    const checkFavoriteStatus = async () => {
+      if (!(user && user.role === "Client")) {
+        setIsFavoriteState(false);
+        return;
+      }
+
+      try {
+        const response = await isApartmentFavorite(user.id, id);
+        setIsFavoriteState(Boolean(response.data));
+      } catch (err) {
+        console.error("Error checking favorite status:", err);
       }
     };
 
-    if (user && user.role === "Client") {
-      checkFavorite();
-    }
+    checkFavoriteStatus();
   }, [id, user]);
 
   const handleContact = () => {
@@ -191,7 +241,7 @@ const ApartmentDetails = () => {
     toggleChat();
   };
 
-  const toggleFavorite = async () => {
+  const toggleFavoriteHandler = async () => {
     if (!user || user.role !== "Client") {
       toast.error(
         "Пожалуйста, войдите как клиент, чтобы добавить квартиру в избранное.",
@@ -210,33 +260,16 @@ const ApartmentDetails = () => {
     }
 
     try {
-      if (isFavorite) {
-        await axios.delete(
-          `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`,
-          {
-            headers: {
-              Authorization: `Bearer ${user.token}`,
-            },
-          }
-        );
-
-        setIsFavorite(false);
+      if (isFavoriteState) {
+        await removeFavorite(user.id, id);
+        setIsFavoriteState(false);
 
         toast.success("Квартира удалена из избранного!", {
           position: "top-right",
         });
       } else {
-        await axios.post(
-          `${API_BASE_URL}/api/Clients/${user.id}/Favorites/${id}`,
-          {},
-          {
-            headers: {
-              Authorization: `Bearer ${user.token}`,
-            },
-          }
-        );
-
-        setIsFavorite(true);
+        await addFavorite(user.id, id);
+        setIsFavoriteState(true);
 
         toast.success("Квартира добавлена в избранное!", {
           position: "top-right",
@@ -266,8 +299,8 @@ const ApartmentDetails = () => {
     return apartment.realtorId
       ? `/public/realtor/${apartment.realtorId}`
       : apartment.clientId
-      ? `/public/client/${apartment.clientId}`
-      : null;
+        ? `/public/client/${apartment.clientId}`
+        : null;
   }, [apartment]);
 
   const ownerName = useMemo(() => {
@@ -278,10 +311,10 @@ const ApartmentDetails = () => {
           apartment.realtor?.lastName || ""
         }`.trim()
       : apartment.clientId
-      ? `${apartment.client?.firstName || "Неизвестный"} ${
-          apartment.client?.lastName || ""
-        }`.trim()
-      : "Контактное лицо не указано";
+        ? `${apartment.client?.firstName || "Неизвестный"} ${
+            apartment.client?.lastName || ""
+          }`.trim()
+        : "Контактное лицо не указано";
   }, [apartment]);
 
   const ownerPhone = useMemo(() => {
@@ -290,8 +323,8 @@ const ApartmentDetails = () => {
     return apartment.realtorId
       ? apartment.realtor?.phone || "Не указан"
       : apartment.clientId
-      ? apartment.client?.phone || "Не указан"
-      : "—";
+        ? apartment.client?.phone || "Не указан"
+        : "—";
   }, [apartment]);
 
   const ownerAvatarSrc = useMemo(() => {
@@ -300,8 +333,8 @@ const ApartmentDetails = () => {
     const ownerPhoto = apartment.realtorId
       ? apartment.realtor?.photoUrl
       : apartment.clientId
-      ? apartment.client?.photoUrl
-      : null;
+        ? apartment.client?.photoUrl
+        : null;
 
     return ownerPhoto ? `${API_BASE_URL}${ownerPhoto}` : FALLBACK_IMAGE;
   }, [apartment]);
@@ -353,6 +386,118 @@ const ApartmentDetails = () => {
 
   const isCompleted = Boolean(apartment?.isCompleted);
 
+  const normalizedHousingType = String(apartment?.housingType || "")
+    .toLowerCase()
+    .replaceAll(" ", "_");
+
+  const isNonResidential =
+    normalizedHousingType.includes("нежил") ||
+    normalizedHousingType === "нежилое_помещение";
+
+  const marketMin = Number(marketPrice?.minMarketPrice || 0);
+  const marketMax = Number(marketPrice?.maxMarketPrice || 0);
+  const currentApartmentPrice = Number(apartment?.price || 0);
+  const estimatedMarketPrice = Number(marketPrice?.estimatedMarketPrice || 0);
+
+  const rangeBaseMin =
+    marketMin > 0 && currentApartmentPrice > 0
+      ? Math.min(marketMin, currentApartmentPrice)
+      : 0;
+
+  const rangeBaseMax =
+    marketMax > 0 && currentApartmentPrice > 0
+      ? Math.max(marketMax, currentApartmentPrice)
+      : 0;
+
+  const calcRangePercent = (value) => {
+    if (!rangeBaseMin || !rangeBaseMax || rangeBaseMax <= rangeBaseMin) {
+      return 0;
+    }
+
+    const raw =
+      ((Number(value) - rangeBaseMin) / (rangeBaseMax - rangeBaseMin)) * 100;
+
+    return Math.min(100, Math.max(0, raw));
+  };
+
+  const currentPricePercent = calcRangePercent(currentApartmentPrice);
+  const estimatedPricePercent = calcRangePercent(estimatedMarketPrice);
+
+  const apartmentPrice = Number(apartment?.price || 0);
+  const minDownPayment = Math.round(apartmentPrice * 0.1);
+
+  const clampDownPayment = (value) => {
+    if (!apartmentPrice || apartmentPrice <= 0) return 0;
+
+    const numericValue = Number(value || 0);
+
+    if (!Number.isFinite(numericValue)) return minDownPayment;
+
+    return Math.min(
+      Math.max(Math.round(numericValue), minDownPayment),
+      apartmentPrice
+    );
+  };
+
+  const safeDownPayment = useMemo(() => {
+    if (!apartmentPrice || apartmentPrice <= 0) return 0;
+    return clampDownPayment(downPayment);
+  }, [downPayment, apartmentPrice, minDownPayment]);
+
+  const handleDownPaymentChange = (e) => {
+    const rawValue = e.target.value;
+
+    if (rawValue === "") {
+      setDownPaymentInput("");
+      return;
+    }
+
+    const cleaned = rawValue.replace(/[^\d]/g, "");
+    setDownPaymentInput(cleaned);
+  };
+
+  const handleDownPaymentBlur = () => {
+    const normalizedValue = clampDownPayment(downPaymentInput || 0);
+    setDownPayment(normalizedValue);
+    setDownPaymentInput(String(normalizedValue));
+  };
+
+  const handleDownPaymentSliderChange = (e) => {
+    const value = Number(e.target.value);
+    setDownPayment(value);
+    setDownPaymentInput(String(value));
+  };
+
+  const loanAmount = useMemo(() => {
+    return Math.max(apartmentPrice - safeDownPayment, 0);
+  }, [apartmentPrice, safeDownPayment]);
+
+  const monthlyPayment = useMemo(() => {
+    if (loanAmount <= 0) return 0;
+
+    const months = Number(loanYears) * 12;
+    const monthlyRate = Number(interestRate) / 100 / 12;
+
+    if (months <= 0) return 0;
+
+    if (monthlyRate === 0) {
+      return loanAmount / months;
+    }
+
+    const payment =
+      loanAmount *
+      (monthlyRate * Math.pow(1 + monthlyRate, months)) /
+      (Math.pow(1 + monthlyRate, months) - 1);
+
+    return Number.isFinite(payment) ? payment : 0;
+  }, [loanAmount, loanYears, interestRate]);
+
+  const marketStatusText =
+    marketPrice?.marketStatusLabel &&
+    marketPrice.marketStatusLabel !== "Недостаточно данных"
+      ? marketPrice.marketStatusLabel
+      : null;
+
   if (loading) {
     return (
       <Container className="my-5 text-center">
@@ -381,19 +526,23 @@ const ApartmentDetails = () => {
         <FaArrowLeft className="me-2" /> Назад
       </Button>
 
-        <div className="title-row">
-          <h1 className="apartment-title">
-            {apartment.rooms}-комнатная квартира
-          </h1>
+      <div className="title-row">
+        <h1 className="apartment-title">
+          {apartment.rooms}-комнатная квартира
+        </h1>
 
-          {isCompleted && (
-            <span className="completed-inline-badge">Завершено</span>
-          )}
-        </div>
+        {isCompleted && (
+          <span className="completed-inline-badge">Завершено</span>
+        )}
+      </div>
 
       <Row className="mb-4">
         <Col md={6}>
-          <div className={`image-wrapper ${isCompleted ? "completed-image-wrapper" : ""}`}>
+          <div
+            className={`image-wrapper ${
+              isCompleted ? "completed-image-wrapper" : ""
+            }`}
+          >
             <img
               src={
                 apartment.photoUrl
@@ -401,12 +550,16 @@ const ApartmentDetails = () => {
                   : FALLBACK_IMAGE
               }
               alt={apartment.address}
-              className={`apartment-image ${isCompleted ? "completed-image" : ""}`}
+              className={`apartment-image ${
+                isCompleted ? "completed-image" : ""
+              }`}
               onError={(e) => {
                 e.currentTarget.src = FALLBACK_IMAGE;
               }}
             />
-            {isCompleted && <div className="completed-badge-image">ЗАВЕРШЕНО</div>}
+            {isCompleted && (
+              <div className="completed-badge-image">ЗАВЕРШЕНО</div>
+            )}
           </div>
         </Col>
 
@@ -445,10 +598,16 @@ const ApartmentDetails = () => {
 
               <div className="spec-item">
                 <span className="spec-label">Тип жилья:</span>
-                <span>{String(apartment.housingType || "").replaceAll("_", " ")}</span>
+                <span>
+                  {String(apartment.housingType || "").replaceAll("_", " ")}
+                </span>
               </div>
 
-              <div className={`spec-item ${isCompleted ? "completed-spec-item" : ""}`}>
+              <div
+                className={`spec-item ${
+                  isCompleted ? "completed-spec-item" : ""
+                }`}
+              >
                 <span className="spec-label">Объявление:</span>
                 <span className={isCompleted ? "completed-text" : ""}>
                   {isCompleted ? "Завершено" : "Активно"}
@@ -476,11 +635,11 @@ const ApartmentDetails = () => {
             {user && user.role === "Client" && (
               <Button
                 className={`favorite-button ${
-                  isFavorite ? "favorite-active" : ""
+                  isFavoriteState ? "favorite-active" : ""
                 }`}
-                onClick={toggleFavorite}
+                onClick={toggleFavoriteHandler}
               >
-                {isFavorite ? (
+                {isFavoriteState ? (
                   <>
                     <FaHeart className="me-2" /> В избранном
                   </>
@@ -495,7 +654,274 @@ const ApartmentDetails = () => {
         </Col>
       </Row>
 
-      <div className={`apartment-description ${isCompleted ? "completed-section" : ""}`}>
+      <div
+        className={`market-price-section ${
+          isCompleted ? "completed-section" : ""
+        }`}
+      >
+        <div className="market-title-row">
+          <h3 className="section-title mb-0">
+            <FaChartLine className="me-2" />
+            Рыночная цена
+          </h3>
+        </div>
+
+        {marketLoading ? (
+          <div className="market-loading">
+            <Spinner animation="border" size="sm" className="me-2" />
+            Загрузка рыночной оценки...
+          </div>
+        ) : marketError ? (
+          <Alert variant="warning" className="mb-0">
+            {marketError}
+          </Alert>
+        ) : !marketPrice ? (
+          <Alert variant="secondary" className="mb-0">
+            Рыночная оценка пока недоступна.
+          </Alert>
+        ) : (
+          <>
+            <div className="market-summary-grid">
+              <div className="market-summary-card market-main-card">
+                <div className="market-summary-label">Оценка рынка</div>
+                <div className="market-summary-value">
+                  {estimatedMarketPrice > 0
+                    ? `${estimatedMarketPrice.toLocaleString()} ₽`
+                    : "—"}
+                </div>
+              </div>
+
+              <div className="market-summary-card">
+                <div className="market-summary-label">Цена квартиры</div>
+                <div className="market-summary-value dark-value">
+                  {currentApartmentPrice > 0
+                    ? `${currentApartmentPrice.toLocaleString()} ₽`
+                    : "—"}
+                </div>
+              </div>
+
+              <div className="market-summary-card">
+                <div className="market-summary-label">Цена за м²</div>
+                <div className="market-summary-value">
+                  {marketPrice.currentPricePerSquareMeter !== null &&
+                  marketPrice.currentPricePerSquareMeter !== undefined
+                    ? `${Math.round(
+                        Number(marketPrice.currentPricePerSquareMeter)
+                      ).toLocaleString()} ₽`
+                    : "—"}
+                </div>
+              </div>
+            </div>
+
+            {marketStatusText && (
+              <div className="market-status-row">
+                <span className="market-status-title">Статус:</span>
+                <span className="market-status-text">{marketStatusText}</span>
+              </div>
+            )}
+
+            {marketMin > 0 && marketMax > 0 && (
+              <div className="market-range-box">
+                <div className="market-range-title">Диапазон рыночной цены</div>
+
+                <div className="market-range-amounts">
+                  <div className="range-amount-box">
+                    <span className="range-amount-label">Минимум</span>
+                    <span className="range-amount-value">
+                      {marketMin.toLocaleString()} ₽
+                    </span>
+                  </div>
+
+                  <div className="range-amount-box center-box">
+                    <span className="range-amount-label">Оценка рынка</span>
+                    <span className="range-amount-value highlighted-range-value">
+                      {estimatedMarketPrice.toLocaleString()} ₽
+                    </span>
+                  </div>
+
+                  <div className="range-amount-box align-right-box">
+                    <span className="range-amount-label">Максимум</span>
+                    <span className="range-amount-value">
+                      {marketMax.toLocaleString()} ₽
+                    </span>
+                  </div>
+                </div>
+
+                <div className="market-range-track-wrap">
+                  <div className="market-range-track">
+                    <div
+                      className="market-estimated-marker"
+                      style={{ left: `${estimatedPricePercent}%` }}
+                      title={`Оценка рынка: ${estimatedMarketPrice.toLocaleString()} ₽`}
+                    >
+                      <span className="marker-bubble marker-blue">
+                        Рынок
+                      </span>
+                    </div>
+
+                    <div
+                      className="market-current-marker"
+                      style={{ left: `${currentPricePercent}%` }}
+                      title={`Цена квартиры: ${currentApartmentPrice.toLocaleString()} ₽`}
+                    >
+                      <span className="marker-bubble marker-dark">
+                        Квартира
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="market-range-footer">
+                  <span>{marketMin.toLocaleString()} ₽</span>
+                  <span>{marketMax.toLocaleString()} ₽</span>
+                </div>
+
+                <div className="market-legend">
+                  <div className="legend-item">
+                    <span className="legend-dot legend-blue" />
+                    Оценка рынка
+                  </div>
+                  <div className="legend-item">
+                    <span className="legend-dot legend-dark" />
+                    Цена квартиры
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {!isNonResidential && (
+        <div
+          className={`mortgage-section ${
+            isCompleted ? "completed-section" : ""
+          }`}
+        >
+          <div className="mortgage-title-row">
+            <h3 className="section-title mb-0">Ипотечный калькулятор</h3>
+          </div>
+
+          <div className="mortgage-grid">
+            <div className="mortgage-card">
+              <label className="mortgage-label">
+                <FaLock className="me-2" />
+                Стоимость квартиры
+              </label>
+              <Form.Control
+                type="text"
+                value={`${apartmentPrice.toLocaleString()} ₽`}
+                readOnly
+                disabled
+                className="mortgage-input locked-input"
+              />
+            </div>
+
+            <div className="mortgage-card">
+              <label className="mortgage-label">Первоначальный взнос</label>
+              <Form.Control
+                type="text"
+                inputMode="numeric"
+                value={downPaymentInput}
+                onChange={handleDownPaymentChange}
+                onBlur={handleDownPaymentBlur}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.currentTarget.blur();
+                  }
+                }}
+                className="mortgage-input"
+                placeholder={`Минимум ${minDownPayment.toLocaleString()} ₽`}
+              />
+
+              <Form.Range
+                min={minDownPayment}
+                max={apartmentPrice || minDownPayment}
+                step={10000}
+                value={safeDownPayment}
+                onChange={handleDownPaymentSliderChange}
+                className="mt-3"
+              />
+
+              <div className="mortgage-help">
+                Не менее 10% от стоимости
+              </div>
+            </div>
+
+            <div className="mortgage-card">
+              <label className="mortgage-label">Срок кредита</label>
+              <Form.Control
+                type="number"
+                min={1}
+                max={30}
+                value={loanYears}
+                onChange={(e) => {
+                  const value = Number(e.target.value || 1);
+                  setLoanYears(Math.min(Math.max(value, 1), 30));
+                }}
+                className="mortgage-input"
+              />
+
+              <Form.Range
+                min={1}
+                max={30}
+                step={1}
+                value={loanYears}
+                onChange={(e) => setLoanYears(Number(e.target.value))}
+                className="mt-3"
+              />
+
+              <div className="mortgage-help">{loanYears} лет</div>
+            </div>
+
+            <div className="mortgage-card">
+              <label className="mortgage-label">Процентная ставка</label>
+              <Form.Control
+                type="number"
+                min={2}
+                max={30}
+                step={0.1}
+                value={interestRate}
+                onChange={(e) => {
+                  const value = Number(e.target.value || 2);
+                  setInterestRate(Math.min(Math.max(value, 2), 30));
+                }}
+                className="mortgage-input"
+              />
+
+              <Form.Range
+                min={2}
+                max={30}
+                step={0.1}
+                value={interestRate}
+                onChange={(e) => setInterestRate(Number(e.target.value))}
+                className="mt-3"
+              />
+
+              <div className="mortgage-help">{interestRate}% годовых</div>
+            </div>
+          </div>
+
+          <div className="mortgage-result-card">
+            <div className="mortgage-result-label">Ежемесячный платёж</div>
+            <div className="mortgage-result-value">
+              {monthlyPayment.toLocaleString(undefined, {
+                maximumFractionDigits: 0,
+              })}{" "}
+              ₽
+            </div>
+            <div className="mortgage-result-note">
+              Расчёт носит информационный характер и не является офертой.
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div
+        className={`apartment-description ${
+          isCompleted ? "completed-section" : ""
+        }`}
+      >
         <h3 className="section-title">Описание</h3>
         <p>
           {apartment.description ||
@@ -521,8 +947,8 @@ const ApartmentDetails = () => {
           <>
             {mapTilesError && (
               <Alert variant="warning" className="mb-3">
-                Не удалось загрузить слой карты. Метка стоит правильно, но фон карты
-                не подгрузился. Попробуйте открыть адрес кнопкой выше.
+                Не удалось загрузить слой карты. Метка стоит правильно, но фон
+                карты не подгрузился. Попробуйте открыть адрес кнопкой выше.
               </Alert>
             )}
 
@@ -539,8 +965,7 @@ const ApartmentDetails = () => {
                 attribution="&copy; OpenStreetMap contributors"
                 url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
                 eventHandlers={{
-                  tileerror: (e) => {
-                    console.error("OSM tile load error:", e);
+                  tileerror: () => {
                     setMapTilesError(true);
                   },
                   tileload: () => {
@@ -575,7 +1000,9 @@ const ApartmentDetails = () => {
         )}
       </div>
 
-      <div className={`realtor-info ${isCompleted ? "completed-section" : ""}`}>
+      <div
+        className={`realtor-info ${isCompleted ? "completed-section" : ""}`}
+      >
         <h3 className="section-title">Контактное лицо</h3>
 
         {ownerLink ? (
@@ -611,25 +1038,25 @@ const ApartmentDetails = () => {
 
       <style jsx>{`
         .title-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
+          display: flex;
+          align-items: center;
+          gap: 12px;
+          flex-wrap: wrap;
+          margin-bottom: 0.5rem;
+        }
 
-.completed-inline-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: #6b7280;
-  color: white;
-  font-size: 0.85rem;
-  font-weight: 700;
-  letter-spacing: 0.2px;
-  white-space: nowrap;
-}
+        .completed-inline-badge {
+          display: inline-flex;
+          align-items: center;
+          padding: 6px 12px;
+          border-radius: 999px;
+          background: #6b7280;
+          color: white;
+          font-size: 0.85rem;
+          font-weight: 700;
+          letter-spacing: 0.2px;
+          white-space: nowrap;
+        }
 
         .image-wrapper {
           position: relative;
@@ -677,6 +1104,328 @@ const ApartmentDetails = () => {
         .completed-text {
           color: #4b5563;
           font-weight: 700;
+        }
+
+        .market-price-section {
+          background-color: #ffffff;
+          padding: 1.5rem;
+          border-radius: 16px;
+          box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+          margin-top: 2rem;
+        }
+
+        .market-title-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1rem;
+        }
+
+        .market-loading {
+          display: flex;
+          align-items: center;
+          color: #6b7280;
+          font-size: 0.98rem;
+        }
+
+        .market-summary-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+          gap: 14px;
+        }
+
+        .market-summary-card {
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          padding: 16px;
+        }
+
+        .market-main-card {
+          background: linear-gradient(180deg, #f8fbff 0%, #eef6ff 100%);
+          border: 1px solid #cfe0ff;
+        }
+
+        .market-summary-label {
+          font-size: 0.92rem;
+          color: #6b7280;
+          margin-bottom: 6px;
+        }
+
+        .market-summary-value {
+          font-size: 1.35rem;
+          font-weight: 800;
+          color: #2563eb;
+          line-height: 1.25;
+        }
+
+        .dark-value {
+          color: #111827;
+        }
+
+        .market-status-row {
+          margin-top: 14px;
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+
+        .market-status-title {
+          color: #6b7280;
+          font-size: 0.95rem;
+        }
+
+        .market-status-text {
+          display: inline-flex;
+          align-items: center;
+          padding: 6px 12px;
+          border-radius: 999px;
+          background: #eef2ff;
+          color: #3730a3;
+          font-size: 0.92rem;
+          font-weight: 700;
+        }
+
+        .market-range-box {
+          margin-top: 18px;
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          padding: 16px;
+        }
+
+        .market-range-title {
+          font-size: 1rem;
+          font-weight: 700;
+          color: #111827;
+          margin-bottom: 14px;
+        }
+
+        .market-range-amounts {
+          display: grid;
+          grid-template-columns: 1fr 1fr 1fr;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+
+        .range-amount-box {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+
+        .center-box {
+          align-items: center;
+          text-align: center;
+        }
+
+        .align-right-box {
+          align-items: flex-end;
+          text-align: right;
+        }
+
+        .range-amount-label {
+          font-size: 0.84rem;
+          color: #6b7280;
+        }
+
+        .range-amount-value {
+          font-size: 1rem;
+          font-weight: 700;
+          color: #111827;
+        }
+
+        .highlighted-range-value {
+          color: #2563eb;
+        }
+
+        .market-range-track-wrap {
+          padding-top: 24px;
+        }
+
+        .market-range-track {
+          position: relative;
+          height: 16px;
+          border-radius: 999px;
+          background: linear-gradient(
+            90deg,
+            #22c55e 0%,
+            #84cc16 25%,
+            #facc15 50%,
+            #fb923c 75%,
+            #ef4444 100%
+          );
+        }
+
+        .market-estimated-marker,
+        .market-current-marker {
+          position: absolute;
+          top: 50%;
+          width: 18px;
+          height: 18px;
+          border-radius: 50%;
+          transform: translate(-50%, -50%);
+          border: 3px solid #fff;
+          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+        }
+
+        .market-estimated-marker {
+          background: #2563eb;
+          z-index: 2;
+        }
+
+        .market-current-marker {
+          background: #111827;
+          z-index: 3;
+        }
+
+        .marker-bubble {
+          position: absolute;
+          left: 50%;
+          bottom: 24px;
+          transform: translateX(-50%);
+          white-space: nowrap;
+          font-size: 12px;
+          font-weight: 700;
+          padding: 5px 10px;
+          border-radius: 999px;
+          color: #fff;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+
+        .marker-blue {
+          background: #2563eb;
+        }
+
+        .marker-dark {
+          background: #111827;
+        }
+
+        .market-range-footer {
+          display: flex;
+          justify-content: space-between;
+          gap: 12px;
+          margin-top: 12px;
+          font-size: 0.9rem;
+          color: #6b7280;
+        }
+
+        .market-legend {
+          display: flex;
+          gap: 16px;
+          flex-wrap: wrap;
+          margin-top: 14px;
+        }
+
+        .legend-item {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 0.92rem;
+          color: #4b5563;
+        }
+
+        .legend-dot {
+          width: 12px;
+          height: 12px;
+          border-radius: 50%;
+          display: inline-block;
+        }
+
+        .legend-blue {
+          background: #2563eb;
+        }
+
+        .legend-dark {
+          background: #111827;
+        }
+
+        .mortgage-section {
+          background-color: #ffffff;
+          padding: 1.5rem;
+          border-radius: 16px;
+          box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+          margin-top: 2rem;
+        }
+
+        .mortgage-title-row {
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          gap: 1rem;
+          flex-wrap: wrap;
+          margin-bottom: 1rem;
+        }
+
+        .mortgage-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+          gap: 14px;
+        }
+
+        .mortgage-card {
+          background: #f8fafc;
+          border: 1px solid #e5e7eb;
+          border-radius: 16px;
+          padding: 16px;
+        }
+
+        .mortgage-label {
+          display: block;
+          font-size: 0.95rem;
+          font-weight: 600;
+          color: #374151;
+          margin-bottom: 10px;
+        }
+
+        .mortgage-input {
+          border-radius: 10px;
+          border: 1px solid #d1d5db;
+          min-height: 44px;
+        }
+
+        .locked-input {
+          background-color: #eef2f7 !important;
+          color: #4b5563 !important;
+          font-weight: 600;
+        }
+
+        .mortgage-help {
+          margin-top: 8px;
+          font-size: 0.9rem;
+          color: #6b7280;
+          line-height: 1.45;
+        }
+
+        .mortgage-result-card {
+          margin-top: 16px;
+          background: linear-gradient(180deg, #f8fbff 0%, #eef6ff 100%);
+          border: 1px solid #cfe0ff;
+          border-radius: 16px;
+          padding: 18px;
+        }
+
+        .mortgage-result-label {
+          font-size: 0.95rem;
+          color: #6b7280;
+          margin-bottom: 8px;
+        }
+
+        .mortgage-result-value {
+          font-size: 1.85rem;
+          font-weight: 800;
+          color: #1d4ed8;
+          line-height: 1.2;
+        }
+
+        .mortgage-result-note {
+          margin-top: 10px;
+          color: #6b7280;
+          font-size: 0.92rem;
+          line-height: 1.5;
         }
 
         .map-section {
@@ -894,6 +1643,7 @@ const ApartmentDetails = () => {
           background-color: rgb(221, 38, 38);
           border-color: #cbd5e0;
           transform: translateY(-2px);
+          color: #fff;
         }
 
         .favorite-active {
@@ -904,6 +1654,7 @@ const ApartmentDetails = () => {
 
         .favorite-active:hover {
           background-color: #fed7d7;
+          color: #b91c1c;
         }
 
         .apartment-description {
@@ -974,9 +1725,30 @@ const ApartmentDetails = () => {
             max-width: 100%;
           }
 
-          .completed-top-banner {
-            font-size: 0.9rem;
-            padding: 12px 14px;
+          .market-summary-grid,
+          .mortgage-grid,
+          .market-range-amounts {
+            grid-template-columns: 1fr;
+          }
+
+          .center-box,
+          .align-right-box {
+            align-items: flex-start;
+            text-align: left;
+          }
+
+          .market-range-track-wrap {
+            padding-top: 56px;
+          }
+
+          .marker-bubble {
+            bottom: 26px;
+            font-size: 11px;
+            padding: 4px 8px;
+          }
+
+          .market-range-footer {
+            font-size: 0.84rem;
           }
         }
       `}</style>

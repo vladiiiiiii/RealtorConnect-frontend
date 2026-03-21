@@ -23,6 +23,8 @@ import {
   FaStar,
   FaEye,
   FaLayerGroup,
+  FaUserMinus,
+  FaExclamationTriangle,
 } from "react-icons/fa";
 
 import {
@@ -32,8 +34,7 @@ import {
 } from "../services/api";
 import axios from "axios";
 
-const API_BASE_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:5000";
+const API_BASE_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
 const AdminNav = () => {
   const navBtn = { borderRadius: 14, fontWeight: 600 };
@@ -86,12 +87,18 @@ const AdminRealtors = () => {
   const [error, setError] = useState("");
 
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showActionModal, setShowActionModal] = useState(false);
+
   const [selectedRealtor, setSelectedRealtor] = useState(null);
   const [selectedGroupId, setSelectedGroupId] = useState("");
   const [acting, setActing] = useState(false);
 
   const canUse = useMemo(() => user && user.role === "Admin", [user]);
+
+  const getErrorMessage = (err, fallback) => {
+    if (typeof err?.response?.data === "string") return err.response.data;
+    return err?.response?.data?.message || err?.response?.data || err?.message || fallback;
+  };
 
   const loadData = async () => {
     if (!canUse) return;
@@ -119,12 +126,7 @@ const AdminRealtors = () => {
         logout?.();
         setError("Сессия истекла. Войдите снова.");
       } else {
-        setError(
-          err?.response?.data?.message ||
-            err?.response?.data ||
-            err?.message ||
-            "Не удалось загрузить данные."
-        );
+        setError(getErrorMessage(err, "Не удалось загрузить данные."));
       }
     } finally {
       setLoading(false);
@@ -163,25 +165,48 @@ const AdminRealtors = () => {
       await loadData();
     } catch (err) {
       console.error("assign realtor error:", err);
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data ||
-          err?.message ||
-          "Ошибка при назначении риэлтора."
-      );
+      toast.error(getErrorMessage(err, "Ошибка при назначении риэлтора."));
     } finally {
       setActing(false);
     }
   };
 
-  const openDeleteModal = (realtor) => {
+  const openActionModal = (realtor) => {
     setSelectedRealtor(realtor);
-    setShowDeleteModal(true);
+    setShowActionModal(true);
   };
 
-  const closeDeleteModal = () => {
+  const closeActionModal = () => {
     setSelectedRealtor(null);
-    setShowDeleteModal(false);
+    setShowActionModal(false);
+  };
+
+  const handleRemoveFromGroup = async () => {
+    if (!selectedRealtor?.id || !selectedRealtor?.groupId) {
+      toast.error("Риэлтор не состоит в группе.");
+      return;
+    }
+
+    setActing(true);
+    try {
+      const token = localStorage.getItem("token");
+
+      await axios.delete(
+        `${API_BASE_URL}/api/Admin/groups/${selectedRealtor.groupId}/realtors/${selectedRealtor.id}`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      toast.success("Риэлтор удалён из группы.");
+      closeActionModal();
+      await loadData();
+    } catch (err) {
+      console.error("remove realtor from group error:", err);
+      toast.error(getErrorMessage(err, "Ошибка при удалении риэлтора из группы."));
+    } finally {
+      setActing(false);
+    }
   };
 
   const handleDeleteRealtor = async () => {
@@ -197,17 +222,12 @@ const AdminRealtors = () => {
         },
       });
 
-      toast.success("Риэлтор удалён.");
-      setRealtors((prev) => prev.filter((r) => r.id !== selectedRealtor.id));
-      closeDeleteModal();
+      toast.success("Риэлтор удалён из системы.");
+      closeActionModal();
+      await loadData();
     } catch (err) {
       console.error("delete realtor error:", err);
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data ||
-          err?.message ||
-          "Ошибка при удалении риэлтора."
-      );
+      toast.error(getErrorMessage(err, "Ошибка при удалении риэлтора."));
     } finally {
       setActing(false);
     }
@@ -241,7 +261,7 @@ const AdminRealtors = () => {
               Риэлторы
             </h1>
             <div style={{ marginTop: 8, color: "#6b7280" }}>
-              Просмотр риэлторов, переход в профиль, назначение в группу и удаление.
+              Просмотр риэлторов, переход в профиль, назначение в группу, удаление из группы или из системы.
             </div>
           </Col>
 
@@ -357,7 +377,7 @@ const AdminRealtors = () => {
                             <Button
                               variant="outline-danger"
                               size="sm"
-                              onClick={() => openDeleteModal(realtor)}
+                              onClick={() => openActionModal(realtor)}
                               style={{ borderRadius: 12, fontWeight: 600 }}
                             >
                               <FaTrash className="me-2" />
@@ -420,24 +440,105 @@ const AdminRealtors = () => {
         </Modal.Footer>
       </Modal>
 
-      <Modal show={showDeleteModal} onHide={closeDeleteModal} centered>
+      <Modal show={showActionModal} onHide={closeActionModal} centered>
         <Modal.Header closeButton>
-          <Modal.Title>Удалить риэлтора</Modal.Title>
+          <Modal.Title>Действия с риэлтором</Modal.Title>
         </Modal.Header>
         <Modal.Body>
-          <div style={{ fontWeight: 700, marginBottom: 8 }}>
-            {selectedRealtor?.firstName} {selectedRealtor?.lastName}
+          <div
+            style={{
+              borderRadius: 16,
+              padding: 16,
+              background: "#f8fafc",
+              border: "1px solid #e5e7eb",
+              marginBottom: 18,
+            }}
+          >
+            <div style={{ fontWeight: 800, fontSize: "1.05rem", color: "#111827" }}>
+              {selectedRealtor?.firstName} {selectedRealtor?.lastName}
+            </div>
+            <div style={{ color: "#6b7280", marginTop: 6 }}>
+              {selectedRealtor?.email || "—"}
+            </div>
+            <div style={{ marginTop: 10 }}>
+              {selectedRealtor?.group ? (
+                <Badge bg="info" pill>
+                  Группа: {selectedRealtor.group.name}
+                </Badge>
+              ) : (
+                <Badge bg="secondary" pill>
+                  Без группы
+                </Badge>
+              )}
+            </div>
           </div>
-          <div style={{ color: "#6b7280" }}>
-            Это действие нельзя отменить.
+
+          <div
+            style={{
+              display: "flex",
+              gap: 12,
+              flexDirection: "column",
+            }}
+          >
+            <div
+              style={{
+                border: "1px solid #e5e7eb",
+                borderRadius: 16,
+                padding: 16,
+                background: "#fff",
+              }}
+            >
+              <div style={{ fontWeight: 700, color: "#111827", marginBottom: 6 }}>
+                <FaUserMinus className="me-2" />
+                Удалить только из группы
+              </div>
+              <div style={{ color: "#6b7280", fontSize: 14, marginBottom: 12 }}>
+                Риэлтор останется в системе, но будет отвязан от текущей группы.
+              </div>
+              <Button
+                variant="outline-warning"
+                onClick={handleRemoveFromGroup}
+                disabled={acting || !selectedRealtor?.groupId}
+                style={{ borderRadius: 12, fontWeight: 700 }}
+              >
+                {acting ? "Обрабатываем..." : "Удалить из группы"}
+              </Button>
+              {!selectedRealtor?.groupId && (
+                <div style={{ color: "#9ca3af", fontSize: 13, marginTop: 8 }}>
+                  Риэлтор сейчас не состоит в группе.
+                </div>
+              )}
+            </div>
+
+            <div
+              style={{
+                border: "1px solid #fecaca",
+                borderRadius: 16,
+                padding: 16,
+                background: "#fef2f2",
+              }}
+            >
+              <div style={{ fontWeight: 700, color: "#991b1b", marginBottom: 6 }}>
+                <FaExclamationTriangle className="me-2" />
+                Удалить из системы полностью
+              </div>
+              <div style={{ color: "#7f1d1d", fontSize: 14, marginBottom: 12 }}>
+                Риэлтор будет полностью удалён из системы. Это действие нельзя отменить.
+              </div>
+              <Button
+                variant="danger"
+                onClick={handleDeleteRealtor}
+                disabled={acting}
+                style={{ borderRadius: 12, fontWeight: 700 }}
+              >
+                {acting ? "Удаляем..." : "Удалить из системы"}
+              </Button>
+            </div>
           </div>
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="secondary" onClick={closeDeleteModal}>
-            Отмена
-          </Button>
-          <Button variant="danger" onClick={handleDeleteRealtor} disabled={acting}>
-            {acting ? "Удаляем..." : "Удалить"}
+          <Button variant="secondary" onClick={closeActionModal}>
+            Закрыть
           </Button>
         </Modal.Footer>
       </Modal>

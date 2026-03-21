@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useState, useCallback } from "react";
 import {
   Container,
   Button,
@@ -21,6 +21,7 @@ import {
   FaStar,
   FaSyncAlt,
   FaEye,
+  FaLayerGroup,
 } from "react-icons/fa";
 
 import {
@@ -43,7 +44,7 @@ const AdminNav = () => {
 
       <Link to="/admin/groups" style={{ textDecoration: "none" }}>
         <Button variant="outline-primary" style={navBtn}>
-          <FaUsers className="me-2" />
+          <FaLayerGroup className="me-2" />
           Группы
         </Button>
       </Link>
@@ -90,16 +91,21 @@ const AdminJoinRequests = () => {
 
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [pageError, setPageError] = useState("");
   const [actingId, setActingId] = useState(null);
 
   const canUse = useMemo(() => user && user.role === "Admin", [user]);
 
-  const loadRequests = async () => {
+  const getErrorMessage = (err, fallback) => {
+    if (typeof err?.response?.data === "string") return err.response.data;
+    return err?.response?.data?.message || err?.message || fallback;
+  };
+
+  const loadRequests = useCallback(async () => {
     if (!canUse) return;
 
     setLoading(true);
-    setError("");
+    setPageError("");
 
     try {
       const res = await adminGetJoinRequests();
@@ -111,42 +117,30 @@ const AdminJoinRequests = () => {
       if (err?.response?.status === 401) {
         toast.error("Сессия истекла. Войдите снова.");
         logout?.();
-        setError("Сессия истекла. Войдите снова.");
+        setPageError("Сессия истекла. Войдите снова.");
       } else {
-        setError(
-          err?.response?.data?.message ||
-            err?.response?.data ||
-            err?.message ||
-            "Не удалось загрузить запросы."
-        );
+        setPageError(getErrorMessage(err, "Не удалось загрузить запросы."));
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, [canUse, logout]);
 
   useEffect(() => {
     if (!canUse) return;
     loadRequests();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [canUse]);
+  }, [canUse, loadRequests]);
 
   const approveRequest = async (requestId) => {
     setActingId(requestId);
+
     try {
       await adminApproveJoinRequest(requestId);
       toast.success("Запрос подтверждён.");
-      setRequests((prev) =>
-        prev.map((r) => (r.id === requestId ? { ...r, status: "Approved" } : r))
-      );
+      await loadRequests();
     } catch (err) {
       console.error("approve request error:", err);
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data ||
-          err?.message ||
-          "Ошибка при подтверждении запроса."
-      );
+      toast.error(getErrorMessage(err, "Ошибка при подтверждении запроса."));
     } finally {
       setActingId(null);
     }
@@ -154,20 +148,14 @@ const AdminJoinRequests = () => {
 
   const rejectRequest = async (requestId) => {
     setActingId(requestId);
+
     try {
       await adminRejectJoinRequest(requestId);
       toast.success("Запрос отклонён.");
-      setRequests((prev) =>
-        prev.map((r) => (r.id === requestId ? { ...r, status: "Rejected" } : r))
-      );
+      await loadRequests();
     } catch (err) {
       console.error("reject request error:", err);
-      toast.error(
-        err?.response?.data?.message ||
-          err?.response?.data ||
-          err?.message ||
-          "Ошибка при отклонении запроса."
-      );
+      toast.error(getErrorMessage(err, "Ошибка при отклонении запроса."));
     } finally {
       setActingId(null);
     }
@@ -176,7 +164,7 @@ const AdminJoinRequests = () => {
   if (!canUse) {
     return (
       <Container className="my-5">
-        <Alert variant="danger">
+        <Alert variant="danger" style={{ borderRadius: 16 }}>
           Эта страница доступна только для администраторов.
         </Alert>
       </Container>
@@ -238,9 +226,13 @@ const AdminJoinRequests = () => {
         </div>
       )}
 
-      {error && <Alert variant="danger">{error}</Alert>}
+      {!loading && pageError && (
+        <Alert variant="danger" style={{ borderRadius: 16 }}>
+          {pageError}
+        </Alert>
+      )}
 
-      {!loading && !error && (
+      {!loading && !pageError && (
         <>
           {requests.length === 0 ? (
             <Alert
@@ -282,10 +274,11 @@ const AdminJoinRequests = () => {
                       return (
                         <tr key={request.id}>
                           <td style={{ fontWeight: 700 }}>{request.id}</td>
+
                           <td>
                             {request.realtor ? (
                               <div className="d-flex flex-column gap-1">
-                                <span>
+                                <span style={{ fontWeight: 600 }}>
                                   {request.realtor.firstName} {request.realtor.lastName}
                                 </span>
                                 <span style={{ fontSize: 13, color: "#6b7280" }}>
@@ -296,12 +289,19 @@ const AdminJoinRequests = () => {
                               "Неизвестно"
                             )}
                           </td>
-                          <td>{request.group?.name || "Неизвестно"}</td>
+
+                          <td>
+                            <Badge bg="info" pill>
+                              {request.group?.name || "Неизвестно"}
+                            </Badge>
+                          </td>
+
                           <td>
                             <Badge bg={getStatusVariant(request.status)} pill>
                               {getStatusLabel(request.status)}
                             </Badge>
                           </td>
+
                           <td>
                             {request.realtor ? (
                               <Link
@@ -315,6 +315,7 @@ const AdminJoinRequests = () => {
                               "—"
                             )}
                           </td>
+
                           <td>
                             {pending ? (
                               <div className="d-flex flex-wrap gap-2">
@@ -326,7 +327,7 @@ const AdminJoinRequests = () => {
                                   style={{ borderRadius: 12, fontWeight: 600 }}
                                 >
                                   <FaCheck className="me-2" />
-                                  Подтвердить
+                                  {working ? "Обработка..." : "Подтвердить"}
                                 </Button>
 
                                 <Button
@@ -341,7 +342,9 @@ const AdminJoinRequests = () => {
                                 </Button>
                               </div>
                             ) : (
-                              <span style={{ color: "#6b7280" }}>Уже обработан</span>
+                              <span style={{ color: "#6b7280", fontWeight: 500 }}>
+                                Уже обработан
+                              </span>
                             )}
                           </td>
                         </tr>

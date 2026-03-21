@@ -69,6 +69,9 @@ export const getApartments = () => API.get("/Apartments");
 export const getApartmentById = (id) =>
   API.get(`/Apartments/${id}`);
 
+export const getApartmentMarketPrice = (id) =>
+  API.get(`/Apartments/${id}/market-price`);
+
 export const getMyApartments = (completed = null) => {
   const params = {};
 
