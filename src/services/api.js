@@ -64,13 +64,14 @@ export const getPublicClientProfile = (id) =>
 // --------------------
 // APARTMENTS
 // --------------------
-export const getApartments = () => API.get("/Apartments");
+export const getApartments = (params = {}) =>
+  API.get("/Apartments", { params });
 
 export const getApartmentById = (id) =>
   API.get(`/Apartments/${id}`);
 
 export const getApartmentMarketPrice = (id) =>
-  API.get(`/Apartments/${id}/market-price`);
+  API.get(`/market-price/${id}`);
 
 export const getMyApartments = (completed = null) => {
   const params = {};
@@ -125,10 +126,14 @@ export const getMyFavorites = (clientId) =>
 // CLIENTS (REALTOR)
 // --------------------
 export const getMyClients = (page = 1, pageSize = 10) =>
-  API.get(`/Clients/my-clients?page=${page}&pageSize=${pageSize}`);
+  API.get("/Clients/my-clients", {
+    params: { page, pageSize },
+  });
 
 export const checkClientEmail = (email) =>
-  API.get(`/Clients/check-email?email=${encodeURIComponent(email)}`);
+  API.get("/Clients/check-email", {
+    params: { email },
+  });
 
 export const createClientByRealtor = (payload) =>
   API.post("/Clients", payload);

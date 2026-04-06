@@ -75,7 +75,7 @@ const ApartmentDetails = () => {
   const [marketPrice, setMarketPrice] = useState(null);
 
   const [loading, setLoading] = useState(true);
-  const [marketLoading, setMarketLoading] = useState(true);
+  const [marketLoading, setMarketLoading] = useState(false);
 
   const [mapTilesError, setMapTilesError] = useState(false);
   const [error, setError] = useState(null);
@@ -126,8 +126,25 @@ const ApartmentDetails = () => {
     loadApartment();
   }, [id]);
 
+  const normalizedHousingType = String(apartment?.housingType || "")
+    .toLowerCase()
+    .replaceAll(" ", "_");
+
+  const isNonResidential =
+    normalizedHousingType.includes("нежил") ||
+    normalizedHousingType === "нежилое_помещение";
+
   useEffect(() => {
     const loadMarketPrice = async () => {
+      if (!apartment) return;
+
+      if (isNonResidential) {
+        setMarketPrice(null);
+        setMarketError(null);
+        setMarketLoading(false);
+        return;
+      }
+
       try {
         setMarketLoading(true);
         setMarketError(null);
@@ -144,7 +161,7 @@ const ApartmentDetails = () => {
     };
 
     loadMarketPrice();
-  }, [id]);
+  }, [id, apartment, isNonResidential]);
 
   useEffect(() => {
     if (!apartment?.price) return;
@@ -355,9 +372,9 @@ const ApartmentDetails = () => {
     !isNaN(lat) &&
     !isNaN(lon) &&
     Number.isFinite(lat) &&
-    Number.isFinite(lon) &&
     lat >= -90 &&
     lat <= 90 &&
+    Number.isFinite(lon) &&
     lon >= -180 &&
     lon <= 180;
 
@@ -386,18 +403,20 @@ const ApartmentDetails = () => {
 
   const isCompleted = Boolean(apartment?.isCompleted);
 
-  const normalizedHousingType = String(apartment?.housingType || "")
-    .toLowerCase()
-    .replaceAll(" ", "_");
+  const roundMoney = (value) => {
+    const num = Number(value);
+    if (!Number.isFinite(num) || num <= 0) return 0;
+    return Math.round(num / 1000) * 1000;
+  };
 
-  const isNonResidential =
-    normalizedHousingType.includes("нежил") ||
-    normalizedHousingType === "нежилое_помещение";
+  const marketMin = roundMoney(marketPrice?.minMarketPrice);
+  const marketMax = roundMoney(marketPrice?.maxMarketPrice);
+  const currentApartmentPrice = roundMoney(apartment?.price);
+  const estimatedMarketPrice = roundMoney(marketPrice?.estimatedMarketPrice);
 
-  const marketMin = Number(marketPrice?.minMarketPrice || 0);
-  const marketMax = Number(marketPrice?.maxMarketPrice || 0);
-  const currentApartmentPrice = Number(apartment?.price || 0);
-  const estimatedMarketPrice = Number(marketPrice?.estimatedMarketPrice || 0);
+  const currentPricePerSquareMeter = roundMoney(
+    marketPrice?.currentPricePerSquareMeter
+  );
 
   const rangeBaseMin =
     marketMin > 0 && currentApartmentPrice > 0
@@ -654,143 +673,142 @@ const ApartmentDetails = () => {
         </Col>
       </Row>
 
-      <div
-        className={`market-price-section ${
-          isCompleted ? "completed-section" : ""
-        }`}
-      >
-        <div className="market-title-row">
-          <h3 className="section-title mb-0">
-            <FaChartLine className="me-2" />
-            Рыночная цена
-          </h3>
-        </div>
-
-        {marketLoading ? (
-          <div className="market-loading">
-            <Spinner animation="border" size="sm" className="me-2" />
-            Загрузка рыночной оценки...
+      {!isNonResidential && (
+        <div
+          className={`market-price-section ${
+            isCompleted ? "completed-section" : ""
+          }`}
+        >
+          <div className="market-title-row">
+            <h3 className="section-title mb-0">
+              <FaChartLine className="me-2" />
+              Рыночная цена
+            </h3>
           </div>
-        ) : marketError ? (
-          <Alert variant="warning" className="mb-0">
-            {marketError}
-          </Alert>
-        ) : !marketPrice ? (
-          <Alert variant="secondary" className="mb-0">
-            Рыночная оценка пока недоступна.
-          </Alert>
-        ) : (
-          <>
-            <div className="market-summary-grid">
-              <div className="market-summary-card market-main-card">
-                <div className="market-summary-label">Оценка рынка</div>
-                <div className="market-summary-value">
-                  {estimatedMarketPrice > 0
-                    ? `${estimatedMarketPrice.toLocaleString()} ₽`
-                    : "—"}
-                </div>
-              </div>
 
-              <div className="market-summary-card">
-                <div className="market-summary-label">Цена квартиры</div>
-                <div className="market-summary-value dark-value">
-                  {currentApartmentPrice > 0
-                    ? `${currentApartmentPrice.toLocaleString()} ₽`
-                    : "—"}
-                </div>
-              </div>
-
-              <div className="market-summary-card">
-                <div className="market-summary-label">Цена за м²</div>
-                <div className="market-summary-value">
-                  {marketPrice.currentPricePerSquareMeter !== null &&
-                  marketPrice.currentPricePerSquareMeter !== undefined
-                    ? `${Math.round(
-                        Number(marketPrice.currentPricePerSquareMeter)
-                      ).toLocaleString()} ₽`
-                    : "—"}
-                </div>
-              </div>
+          {marketLoading ? (
+            <div className="market-loading">
+              <Spinner animation="border" size="sm" className="me-2" />
+              Загрузка рыночной оценки...
             </div>
-
-            {marketStatusText && (
-              <div className="market-status-row">
-                <span className="market-status-title">Статус:</span>
-                <span className="market-status-text">{marketStatusText}</span>
-              </div>
-            )}
-
-            {marketMin > 0 && marketMax > 0 && (
-              <div className="market-range-box">
-                <div className="market-range-title">Диапазон рыночной цены</div>
-
-                <div className="market-range-amounts">
-                  <div className="range-amount-box">
-                    <span className="range-amount-label">Минимум</span>
-                    <span className="range-amount-value">
-                      {marketMin.toLocaleString()} ₽
-                    </span>
-                  </div>
-
-                  <div className="range-amount-box center-box">
-                    <span className="range-amount-label">Оценка рынка</span>
-                    <span className="range-amount-value highlighted-range-value">
-                      {estimatedMarketPrice.toLocaleString()} ₽
-                    </span>
-                  </div>
-
-                  <div className="range-amount-box align-right-box">
-                    <span className="range-amount-label">Максимум</span>
-                    <span className="range-amount-value">
-                      {marketMax.toLocaleString()} ₽
-                    </span>
+          ) : marketError ? (
+            <Alert variant="warning" className="mb-0">
+              {marketError}
+            </Alert>
+          ) : !marketPrice ? (
+            <Alert variant="secondary" className="mb-0">
+              Рыночная оценка пока недоступна.
+            </Alert>
+          ) : (
+            <>
+              <div className="market-summary-grid">
+                <div className="market-summary-card market-main-card">
+                  <div className="market-summary-label">Оценка рынка</div>
+                  <div className="market-summary-value">
+                    {estimatedMarketPrice > 0
+                      ? `${estimatedMarketPrice.toLocaleString()} ₽`
+                      : "—"}
                   </div>
                 </div>
 
-                <div className="market-range-track-wrap">
-                  <div className="market-range-track">
-                    <div
-                      className="market-estimated-marker"
-                      style={{ left: `${estimatedPricePercent}%` }}
-                      title={`Оценка рынка: ${estimatedMarketPrice.toLocaleString()} ₽`}
-                    >
-                      <span className="marker-bubble marker-blue">
-                        Рынок
-                      </span>
-                    </div>
-
-                    <div
-                      className="market-current-marker"
-                      style={{ left: `${currentPricePercent}%` }}
-                      title={`Цена квартиры: ${currentApartmentPrice.toLocaleString()} ₽`}
-                    >
-                      <span className="marker-bubble marker-dark">
-                        Квартира
-                      </span>
-                    </div>
+                <div className="market-summary-card">
+                  <div className="market-summary-label">Цена квартиры</div>
+                  <div className="market-summary-value dark-value">
+                    {currentApartmentPrice > 0
+                      ? `${currentApartmentPrice.toLocaleString()} ₽`
+                      : "—"}
                   </div>
                 </div>
 
-                <div className="market-range-footer">
-                  <span>{marketMin.toLocaleString()} ₽</span>
-                  <span>{marketMax.toLocaleString()} ₽</span>
-                </div>
-
-                <div className="market-legend">
-                  <div className="legend-item">
-                    <span className="legend-dot legend-blue" />
-                    Оценка рынка
-                  </div>
-                  <div className="legend-item">
-                    <span className="legend-dot legend-dark" />
-                    Цена квартиры
+                <div className="market-summary-card">
+                  <div className="market-summary-label">Цена за м²</div>
+                  <div className="market-summary-value">
+                    {currentPricePerSquareMeter > 0
+                      ? `${currentPricePerSquareMeter.toLocaleString()} ₽`
+                      : "—"}
                   </div>
                 </div>
               </div>
-            )}
-          </>
-        )}
-      </div>
+
+              {marketStatusText && (
+                <div className="market-status-row">
+                  <span className="market-status-title">Статус:</span>
+                  <span className="market-status-text">{marketStatusText}</span>
+                </div>
+              )}
+
+              {marketMin > 0 && marketMax > 0 && (
+                <div className="market-range-box">
+                  <div className="market-range-title">Диапазон рыночной цены</div>
+
+                  <div className="market-range-amounts">
+                    <div className="range-amount-box">
+                      <span className="range-amount-label">Минимум</span>
+                      <span className="range-amount-value">
+                        {marketMin.toLocaleString()} ₽
+                      </span>
+                    </div>
+
+                    <div className="range-amount-box center-box">
+                      <span className="range-amount-label">Оценка рынка</span>
+                      <span className="range-amount-value highlighted-range-value">
+                        {estimatedMarketPrice.toLocaleString()} ₽
+                      </span>
+                    </div>
+
+                    <div className="range-amount-box align-right-box">
+                      <span className="range-amount-label">Максимум</span>
+                      <span className="range-amount-value">
+                        {marketMax.toLocaleString()} ₽
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="market-range-track-wrap">
+                    <div className="market-range-track">
+                      <div
+                        className="market-estimated-marker"
+                        style={{ left: `${estimatedPricePercent}%` }}
+                        title={`Оценка рынка: ${estimatedMarketPrice.toLocaleString()} ₽`}
+                      >
+                        <span className="marker-bubble marker-blue">
+                          Рынок
+                        </span>
+                      </div>
+
+                      <div
+                        className="market-current-marker"
+                        style={{ left: `${currentPricePercent}%` }}
+                        title={`Цена квартиры: ${currentApartmentPrice.toLocaleString()} ₽`}
+                      >
+                        <span className="marker-bubble marker-dark">
+                          Квартира
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="market-range-footer">
+                    <span>{marketMin.toLocaleString()} ₽</span>
+                    <span>{marketMax.toLocaleString()} ₽</span>
+                  </div>
+
+                  <div className="market-legend">
+                    <div className="legend-item">
+                      <span className="legend-dot legend-blue" />
+                      Оценка рынка
+                    </div>
+                    <div className="legend-item">
+                      <span className="legend-dot legend-dark" />
+                      Цена квартиры
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
 
       {!isNonResidential && (
         <div
@@ -1036,7 +1054,7 @@ const ApartmentDetails = () => {
         )}
       </div>
 
-      <style jsx>{`
+      <style>{`
         .title-row {
           display: flex;
           align-items: center;
