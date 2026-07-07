@@ -1,70 +1,70 @@
-# Getting Started with Create React App
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,45:2563eb,100:14b8a6&height=180&section=header&text=RealtorConnect%20Frontend&fontColor=ffffff&fontSize=36&fontAlignY=38&desc=React%20client%20for%20a%20real%20estate%20platform&descAlignY=58&descSize=15&animation=fadeIn" alt="RealtorConnect Frontend banner" />
+</p>
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+<p align="center">
+  <img src="https://img.shields.io/badge/React-20232a?style=flat-square&logo=react&logoColor=61dafb" alt="React" />
+  <img src="https://img.shields.io/badge/JavaScript-f7df1e?style=flat-square&logo=javascript&logoColor=111111" alt="JavaScript" />
+  <img src="https://img.shields.io/badge/SignalR-512bd4?style=flat-square&logo=.net&logoColor=white" alt="SignalR" />
+  <img src="https://img.shields.io/badge/Leaflet-199900?style=flat-square&logo=leaflet&logoColor=white" alt="Leaflet" />
+  <img src="https://img.shields.io/badge/Axios-5a29e4?style=flat-square&logo=axios&logoColor=white" alt="Axios" />
+  <img src="https://img.shields.io/badge/Bootstrap-7952b3?style=flat-square&logo=bootstrap&logoColor=white" alt="Bootstrap" />
+  <img src="https://img.shields.io/badge/Framer%20Motion-0055ff?style=flat-square&logo=framer&logoColor=white" alt="Framer Motion" />
+</p>
 
-## Available Scripts
+## About
 
-In the project directory, you can run:
+React client for **RealtorConnect** — consumes the [backend API](https://github.com/vladiiiiiii/Realtor-connect-backend) to deliver the full realtor-client experience: browsing listings, real-time chat, maps, and ML-powered price estimates surfaced directly in the UI.
 
-### `npm start`
+## Core Features
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- **Listings Browser** — search, filter, and view property details.
+- **Interactive Maps** — property locations rendered via Leaflet.
+- **Real-Time Chat** — realtor-client messaging powered by SignalR.
+- **Price Estimate UI** — displays the ML-driven price prediction returned by the backend, alongside comparable listings.
+- **Favourites & Reviews** — save listings and leave realtor reviews.
+- **Smooth UI/UX** — animated transitions via Framer Motion, responsive layout with Bootstrap.
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Tech Stack
 
-### `npm test`
+| Layer | Technology |
+|---|---|
+| Framework | React |
+| HTTP Client | Axios |
+| Real-time | SignalR client |
+| Maps | Leaflet |
+| Styling | Bootstrap |
+| Animation | Framer Motion |
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+## Project Structure
 
-### `npm run build`
+```
+RealtorConnect-frontend/
+├── src/
+│   ├── components/     # Reusable UI components
+│   ├── pages/          # Route-level views
+│   ├── services/       # API calls (Axios), SignalR client setup
+│   ├── hooks/          # Custom React hooks
+│   └── assets/         # Static assets
+├── public/
+└── package.json
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Getting Started
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+```bash
+git clone https://github.com/vladiiiiiii/RealtorConnect-frontend.git
+cd RealtorConnect-frontend
+npm install
+npm start
+```
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+Make sure the [backend API](https://github.com/vladiiiiiii/Realtor-connect-backend) is running locally and the API base URL is configured in your environment file before starting the app.
 
-### `npm run eject`
+## Related Repositories
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+- [RealtorConnect Backend](https://github.com/vladiiiiiii/Realtor-connect-backend) — ASP.NET Core API with ML price estimation
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
-
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
-
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
-
-### Code Splitting
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
-
-### Analyzing the Bundle Size
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
-
-### Making a Progressive Web App
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
-
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+<p align="center">
+  <img src="https://capsule-render.vercel.app/api?type=waving&color=0:14b8a6,55:2563eb,100:0f172a&height=100&section=footer" alt="Footer" />
+</p>
